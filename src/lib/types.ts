@@ -128,7 +128,13 @@ export interface WordLog {
     count: number; // 이날 푼 문제 수
 }
 
+export interface Curriculum {
+    days: 100 | 150;
+    start: string;
+}
+
 export interface Settings {
+    curriculum?: Curriculum; // 수능 기본기 커리큘럼
     mode: Mode;
     theme: 'system' | 'light' | 'dark';
     wipLimit: number; // 동시에 읽는 책·진행 목표 수 제한
