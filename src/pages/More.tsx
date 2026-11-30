@@ -5,6 +5,7 @@ import { today } from '../lib/date';
 import { Bar, Card, PageTitle } from '../components/ui';
 
 const ITEMS: [Route, string, string, string][] = [
+    ['timetable', '🕘', '시간표', '하루·주간 시간표, 빈 시간에 강의와 할 일 넣기'],
     ['curriculum', '🗓️', '강의 커리큘럼', '내 강의 계획, 강사별 강의 리스트와 진도'],
     ['mates', '🤝', '공부 메이트', '초대 코드로 친구 맺기, 서로 오늘 공부·일정 보기'],
     ['words', '🔤', '영단어', '워드마스터 수능 2000, DAY별 카드로 외우기'],

@@ -14,6 +14,7 @@ export interface Task {
     planMin?: number; // 예상 시간
     goalId?: string;
     routineId?: string; // 루틴에서 자동으로 생긴 할 일
+    lessonKey?: string; // 시간표에 넣은 강의 → 끝내면 진도에도 체크
     moved?: number; // 내일로 미룬 횟수
     createdAt: string;
 }
@@ -144,6 +145,8 @@ export interface Settings {
     wipLimit: number; // 동시에 읽는 책·진행 목표 수 제한
     closeHour: number; // 마감 점검 시각
     staleDays: number; // 이만큼 그대로면 방치 알림
+    dayStart: number; // 시간표에 보이는 시각 (0~24시)
+    dayEnd: number;
     focusMin: number;
     breakMin: number;
     subjects: string[];

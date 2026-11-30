@@ -18,6 +18,7 @@ import LoginPage from './pages/Login';
 import MatesPage from './pages/Mates';
 import WordsPage from './pages/Words';
 import CurriculumPage from './pages/Curriculum';
+import TimetablePage from './pages/Timetable';
 import { syncEmail, useSync } from './lib/sync';
 
 const PAGES: Record<Route, () => React.JSX.Element> = {
@@ -34,6 +35,7 @@ const PAGES: Record<Route, () => React.JSX.Element> = {
     mates: MatesPage,
     words: WordsPage,
     curriculum: CurriculumPage,
+    timetable: TimetablePage,
 };
 const TABS: { route: Route; label: string; icon: string }[] = [
     { route: 'today', label: '오늘', icon: '☀️' },
@@ -42,7 +44,7 @@ const TABS: { route: Route; label: string; icon: string }[] = [
     { route: 'books', label: '독서', icon: '📚' },
     { route: 'more', label: '더보기', icon: '☰' },
 ];
-const MORE: Route[] = ['more', 'habits', 'goals', 'journal', 'stats', 'settings', 'mates', 'words', 'curriculum'];
+const MORE: Route[] = ['more', 'habits', 'goals', 'journal', 'stats', 'settings', 'mates', 'words', 'curriculum', 'timetable'];
 
 const readRoute = (): Route => {
     const r = location.hash.replace('#/', '') as Route;

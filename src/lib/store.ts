@@ -28,6 +28,8 @@ export const emptyData = (): Data => ({
         theme: 'system',
         wipLimit: 3,
         closeHour: 22,
+        dayStart: 7,
+        dayEnd: 24,
         staleDays: 14,
         focusMin: 25,
         breakMin: 5,

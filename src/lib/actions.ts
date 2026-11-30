@@ -1,6 +1,6 @@
 import { uid, update } from './store';
 import { addDays, today } from './date';
-import type { Task } from './types';
+import type { Data, Task } from './types';
 
 export function addTask(t: Partial<Task> & { title: string }) {
     update((d) => {
@@ -8,12 +8,22 @@ export function addTask(t: Partial<Task> & { title: string }) {
     });
 }
 
+export function setTaskDone(d: Data, t: Task, done: boolean, day: string) {
+    t.done = done;
+    t.doneAt = done ? day : undefined;
+    if (t.lessonKey) d.lessons[t.lessonKey] = done ? day : '';
+}
+
+// 강의 진도. 시간표에 넣어 둔 같은 강의도 함께 바뀐다
+export function setLesson(d: Data, key: string, day: string) {
+    d.lessons[key] = day;
+    d.tasks.filter((t) => t.lessonKey === key && !t.canceled).forEach((t) => setTaskDone(d, t, !!day, day));
+}
+
 export function toggleTask(id: string) {
     update((d) => {
         const t = d.tasks.find((x) => x.id === id);
-        if (!t) return;
-        t.done = !t.done;
-        t.doneAt = t.done ? today() : undefined;
+        if (t) setTaskDone(d, t, !t.done, today());
     });
 }
 
@@ -77,4 +87,4 @@ export function setDayLine(day: string, line: string, mood?: number) {
     });
 }
 
-export const toggleLesson = (key: string) => update((d) => void (d.lessons[key] = d.lessons[key] ? '' : today()));
+export const toggleLesson = (key: string) => update((d) => setLesson(d, key, d.lessons[key] ? '' : today()));

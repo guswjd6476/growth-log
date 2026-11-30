@@ -49,7 +49,7 @@ export default function TodayPage() {
 
                 {mode === 'plan' ? <PlanCard /> : <ExploreCards />}
 
-                <Card title="할 일" extra={<span className="text-sm text-[#8b95a1]">{tasks.filter((t) => t.done).length}/{tasks.filter((t) => !t.canceled).length}</span>}>
+                <Card title="할 일" extra={<span className="text-sm text-[#8b95a1]"><button type="button" className="text-brand font-semibold mr-2" onClick={() => go('timetable')}>시간표</button>{tasks.filter((t) => t.done).length}/{tasks.filter((t) => !t.canceled).length}</span>}>
                     <QuickAdd placeholder="오늘 할 일 추가" onAdd={(title) => addTask({ title })} />
                     {tasks.length ? (
                         <ul className="mt-1 divide-y divide-[#f2f4f6] dark:divide-[#26292e]">
