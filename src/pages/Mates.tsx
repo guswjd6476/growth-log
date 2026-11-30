@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { update, useData } from '../lib/store';
-import { today } from '../lib/date';
+import { shortDay, today } from '../lib/date';
 import { mateSummary, mateToday, type MateSummary, type MateWords } from '../lib/logic';
+import { cleanPlan, planRange } from '../lib/lecturePlan';
 import { go } from '../lib/nav';
 import { sb, syncNow, syncUserId } from '../lib/sync';
 import { Btn, Card, Chip, Empty, inputCls, label, PageTitle } from '../components/ui';
@@ -43,6 +44,7 @@ export default function MatesPage() {
         if (!confirm(`${r.summary.name}님과 메이트를 끊을까요?`)) return;
         const { error } = await sb!.rpc('remove_mate', { p_mate: r.user_id });
         if (error) return setMsg('잠시 뒤 다시 해 주세요.');
+        if (s.planFrom?.id === r.user_id) update((d) => void delete d.settings.planFrom);
         load();
     };
 
@@ -64,6 +66,7 @@ export default function MatesPage() {
                     <Toggle label="독서 기록도 보여 주기" on={s.shareBooks} set={(v) => set('shareBooks', v)} />
                     <p className="text-[12px] text-[#8b95a1] mt-2">
                         공부 시간·연속일·할 일 개수·영단어 기록은 늘 보여요.
+                        {s.sharePlan && ' 내 강의 계획(강의·기간·바쁜 요일)도 보여요.'}
                         {s.shareTasks && ' 오늘 할 일 제목과 완료 여부도 보여요.'}
                         {s.shareBooks && ' 읽는 중인 책, 최근 완독 6권과 별점·독후감도 보여요.'} 일기·습관 기록은 보이지 않아요.
                     </p>
@@ -90,6 +93,7 @@ export default function MatesPage() {
                     {msg && <p className="text-[13px] text-[#6b7684] mt-2">{msg}</p>}
                 </Card>
 
+                <MatePlans people={people} />
                 <WordRace people={people} />
                 <MateShelf people={people} />
 
@@ -137,6 +141,50 @@ export default function MatesPage() {
                 </Card>
             </div>
         </>
+    );
+}
+
+// 내 강의 계획을 메이트가 그대로 따라 하게. 계획만 같고 진도는 각자
+export function MatePlans({ people }: { people: { row: Row | null; s: MateSummary }[] }) {
+    const s = useData().settings;
+    const list = people.flatMap(({ row, s: p }) => {
+        const plan = row && cleanPlan(p.plan);
+        return plan ? [{ id: row.user_id, name: p.name, plan }] : [];
+    });
+    const follow = ({ id, name, plan }: (typeof list)[number]) => {
+        if (s.lecturePlan && !confirm(`지금 내 강의 계획이 ${name}님 계획으로 바뀌어요. 진도 체크는 그대로예요. 바꿀까요?`)) return;
+        update((d) => {
+            d.settings.lecturePlan = plan;
+            d.settings.planFrom = { id, name };
+        });
+    };
+    return (
+        <Card title="📖 같이 하는 강의 계획" extra={<button type="button" className="text-sm text-brand font-semibold" onClick={() => go('curriculum')}>계획 보기</button>}>
+            <p className="text-[13px] text-[#8b95a1]">같은 계획으로 공부하고 진도는 각자 체크해요. 계획을 바꾸면 따라 하는 메이트에게도 반영돼요.</p>
+            {!s.planFrom && s.lecturePlan && <Toggle label="내 계획을 메이트와 같이 하기" on={s.sharePlan} set={(v) => update((d) => void (d.settings.sharePlan = v))} />}
+            {!s.lecturePlan && !list.length && <Empty>강의 커리큘럼에서 계획을 먼저 세워 주세요</Empty>}
+            <ul>
+                {list.map((x) => (
+                    <li key={x.id} className="flex items-center justify-between gap-3 mt-4">
+                        <span className="min-w-0 text-[14px]">
+                            <b>{x.name}</b>님 계획
+                            <span className="block text-[12px] text-[#8b95a1]">
+                                {shortDay(planRange(x.plan)[0])} ~ {shortDay(planRange(x.plan)[1])} · 강의 {x.plan.courses.length}개
+                            </span>
+                        </span>
+                        {s.planFrom?.id === x.id ? (
+                            <Btn small kind="ghost" className="shrink-0" onClick={() => update((d) => void delete d.settings.planFrom)}>
+                                따로 하기
+                            </Btn>
+                        ) : (
+                            <Btn small className="shrink-0" onClick={() => follow(x)}>
+                                같은 계획으로 하기
+                            </Btn>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </Card>
     );
 }
 

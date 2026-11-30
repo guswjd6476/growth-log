@@ -141,6 +141,7 @@ export interface LecturePlan {
 
 export interface Settings {
     lecturePlan?: LecturePlan;
+    planFrom?: { id: string; name: string }; // 이 메이트의 강의 계획을 그대로 따라감. 진도는 각자
     mode: Mode;
     theme: 'system' | 'light' | 'dark';
     wipLimit: number; // 동시에 읽는 책·진행 목표 수 제한
@@ -156,6 +157,7 @@ export interface Settings {
     notify: boolean;
     nickname: string; // 메이트에게 보이는 이름
     shareTasks: boolean; // 메이트에게 오늘 할 일 목록도 보여 줌
+    sharePlan: boolean; // 메이트가 내 강의 계획을 그대로 따라 할 수 있음
     shareBooks: boolean; // 메이트에게 읽는 책·완독 책·독후감도 보여 줌
 }
 

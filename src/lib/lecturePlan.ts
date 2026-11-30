@@ -47,6 +47,34 @@ export function planRange(p: LecturePlan): [string, string] {
     return [all.map((x) => x[0]).sort()[0], all.map((x) => x[1]).sort().at(-1)!];
 }
 
+const isDay = (x: unknown): x is string => typeof x === 'string' && /^20\d\d-\d\d-\d\d$/.test(x) && addDays(x, 0) === x;
+
+// 메이트가 올린 계획은 믿을 수 없으니 검사하고 칸 순서를 맞춘다 (서버를 거치면 순서가 바뀌므로 비교도 이 결과로). 못 쓰면 null
+export function cleanPlan(raw: unknown): LecturePlan | null {
+    const x = raw as LecturePlan | null | undefined;
+    if (!x || !isDay(x.start) || !isDay(x.end) || x.start > x.end || !Array.isArray(x.courses)) return null;
+    const courses = COURSES.map((c) => c.l.id!).filter((id) => x.courses.includes(id));
+    if (!courses.length) return null;
+    const targets: Record<string, [string, string]> = {};
+    for (const id of courses) {
+        const t = x.targets?.[id];
+        if (!Array.isArray(t) || typeof t[0] !== 'string' || typeof t[1] !== 'string') continue;
+        const [a, b] = periodOf(x, id);
+        if (isDay(a) && isDay(b) && a <= b) targets[id] = [a, b];
+    }
+    const busyMin = Number.isInteger(x.busyMin) ? Math.max(0, Math.min(20, x.busyMin)) : 1;
+    const busy = [0, 1, 2, 3, 4, 5, 6].filter((i) => Array.isArray(x.busy) && x.busy.includes(i));
+    const p: LecturePlan = { start: x.start, end: x.end, courses, targets, busy, busyMin };
+    const [from, to] = planRange(p);
+    return daysBetween(from, to) < MAX_DAYS ? p : null;
+}
+
+// 따라가는 메이트의 계획이 내 것과 다르면 새 계획, 같거나 못 쓰면 null
+export function newerPlan(mine: LecturePlan | undefined, raw: unknown) {
+    const p = cleanPlan(raw);
+    return p && JSON.stringify(p) !== JSON.stringify(cleanPlan(mine)) ? p : null;
+}
+
 const CATCH_UP = 7; // 목표 기간이 지난 강의를 몰아 들을 날 수
 
 interface Item {

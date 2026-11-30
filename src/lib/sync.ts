@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
-import { emptyData, getData, normalize, replaceAll, subscribe } from './store';
+import { newerPlan } from './lecturePlan';
+import { emptyData, getData, normalize, replaceAll, subscribe, update } from './store';
 import { mateSummary, mergeData } from './logic';
 import { today } from './date';
 import type { Data } from './types';
@@ -78,6 +79,7 @@ function sync(): Promise<void> {
                 again = false;
                 await pullThenPush();
             } while (again);
+            await followPlan().catch(() => {}); // 못 받으면 지금 계획 그대로, 다음 동기화 때 다시
             await publishSummary().catch(() => {}); // 메이트 요약은 실패해도 다음 동기화 때 다시
             setStatus({ state: 'idle', at: new Date().toISOString() });
         } catch {
@@ -115,6 +117,18 @@ async function pullThenPush() {
         again = true;
     }
     saveMeta();
+}
+
+// 따라가는 메이트가 계획을 바꿨으면 내 계획도 같게. 메이트가 공유를 껐거나 끊겼으면 마지막 계획을 그대로 둔다
+async function followPlan() {
+    const id = getData().settings.planFrom?.id;
+    if (!id) return;
+    const { data: row, error } = await sb!.from('mate_profiles').select('summary').eq('user_id', id).maybeSingle();
+    if (error) throw error;
+    const s = getData().settings;
+    if (s.planFrom?.id !== id) return; // 받는 사이 따로 하기로 했거나 로그아웃함
+    const plan = newerPlan(s.lecturePlan, row?.summary?.plan);
+    if (plan) update((d) => void (d.settings.lecturePlan = plan));
 }
 
 // 메이트에게 보일 오늘 요약 (mate_profiles). 바뀐 게 없으면 안 올린다

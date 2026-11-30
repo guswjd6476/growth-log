@@ -195,6 +195,17 @@ describe('공부 메이트 요약', () => {
         expect(mateToday(s, '2026-11-13').streak).toBe(0);
         expect(mateToday(s, '2026-11-16').weekMin).toBe(0); // 다음 주
     });
+    it('강의 계획은 켰을 때만, 따라가는 계획은 다시 안 올린다', () => {
+        const d = base();
+        d.settings.lecturePlan = { start: day, end: day, courses: ['54079'], busy: [], busyMin: 1 };
+        d.lessons = { '54079:1': day };
+        expect(mateSummary(d, day).plan).toBeUndefined();
+        d.settings.sharePlan = true;
+        expect(mateSummary(d, day).plan).toEqual(d.settings.lecturePlan);
+        expect(JSON.stringify(mateSummary(d, day))).not.toContain('54079:1'); // 진도는 안 올린다
+        d.settings.planFrom = { id: 'x', name: '친구' };
+        expect(mateSummary(d, day).plan).toBeUndefined();
+    });
     it('독서 기록은 켰을 때만, 완독은 최근 순으로', () => {
         const d = base();
         const bk = (id: string, status: 'reading' | 'done' | 'want', finishedAt?: string) =>

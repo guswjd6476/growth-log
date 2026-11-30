@@ -38,6 +38,7 @@ export const emptyData = (): Data => ({
         notify: false,
         nickname: '',
         shareTasks: false,
+        sharePlan: false,
         shareBooks: false,
     },
 });

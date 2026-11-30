@@ -1,4 +1,4 @@
-import type { Book, Data, Habit, Session, Task } from './types';
+import type { Book, Data, Habit, LecturePlan, Session, Task } from './types';
 import { addDays, daysBetween, lastDays, parseDay, weekStart, yearKey } from './date';
 import { knownCount, passedDays, wordStreak } from './vocab';
 
@@ -266,6 +266,7 @@ export interface MateSummary {
     tasks?: { title: string; done: boolean }[];
     words?: MateWords; // 예전 버전 앱이 올린 요약엔 없음
     books?: MateBooks; // shareBooks 를 켰을 때만
+    plan?: LecturePlan; // sharePlan 을 켰을 때만. 받는 쪽에서 cleanPlan 으로 검사
 }
 
 // 메이트에게 보이는 책장: 읽는 중인 책과 최근 완독 책(독후감 포함)
@@ -334,6 +335,8 @@ export function mateSummary(data: Data, day: string): MateSummary {
         ...(data.settings.shareTasks ? { tasks: todays.map((t) => ({ title: t.title, done: t.done })) } : {}),
         words: mateWords(data, day),
         ...(data.settings.shareBooks ? { books: mateBooks(data, day) } : {}),
+        // 따라가는 계획은 다시 공유하지 않는다 (서로 따라가며 계속 바뀌지 않게)
+        ...(data.settings.sharePlan && !data.settings.planFrom && data.settings.lecturePlan ? { plan: data.settings.lecturePlan } : {}),
     };
 }
 

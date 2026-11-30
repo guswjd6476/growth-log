@@ -122,7 +122,10 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
                     className="flex-1"
                     disabled={!r?.days.length}
                     onClick={() => {
-                        update((d) => void (d.settings.lecturePlan = p));
+                        update((d) => {
+                            d.settings.lecturePlan = p;
+                            delete d.settings.planFrom; // 직접 고치면 메이트 계획을 그만 따라간다
+                        });
                         onDone();
                     }}
                 >
@@ -165,6 +168,7 @@ export function LecturePlanCard() {
     const saved = data.settings.lecturePlan;
     const p = saved && { ...saved, courses: saved.courses.filter((id) => COURSES.some((c) => c.l.id === id)) };
     const [edit, setEdit] = useState(false);
+    const from = data.settings.planFrom;
     const [show, setShow] = useState(7);
     if (!p?.courses.length || edit) return <PlanForm init={p} onDone={() => setEdit(false)} />;
 
@@ -177,6 +181,14 @@ export function LecturePlanCard() {
                 {shortDay(planRange(p)[0])} ~ {shortDay(planRange(p)[1])}
                 {p.busy.length > 0 && ` · 바쁜 날 ${[1, 2, 3, 4, 5, 6, 0].filter((i) => p.busy.includes(i)).map((i) => WEEK[i]).join('·')}`}
             </p>
+            {from && (
+                <p className="flex items-center justify-between gap-2 text-[13px] text-[#8b95a1] mt-1">
+                    {from.name}님 계획과 같이 바뀌어요. 진도는 각자 체크하고, 직접 바꾸면 따로 하게 돼요.
+                    <button type="button" className="shrink-0 underline" onClick={() => update((d) => void delete d.settings.planFrom)}>
+                        따로 하기
+                    </button>
+                </p>
+            )}
             {left > 0 && <p className="text-[13px] font-semibold text-[#e42939] mt-1">{r.days.length ? `${left}강은 기간 안에 개강하지 않아요` : `기간이 끝났고 ${left}강이 남았어요`}</p>}
             {!days.length && !left && <Empty>고른 강의를 다 들었어요</Empty>}
             {days.slice(0, show).map((d) => (

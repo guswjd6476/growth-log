@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lessonsOf } from '../data/lectures';
-import { COURSES, lectureDays, MY_GOAL, monthsOf, periodOf, planRange } from './lecturePlan';
+import { cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, newerPlan, periodOf, planRange } from './lecturePlan';
 import type { LecturePlan } from './types';
 
 // 2026-12-01 은 화요일. 월·수가 바쁜 날, 개념.ZIP 20강 + 시발점 대수 67강
@@ -111,5 +111,22 @@ describe('강의 계획', () => {
     it('달 목록', () => {
         expect(monthsOf('2026-12-05', '2027-02-01')).toEqual(['2026-12', '2027-01', '2027-02']);
         expect(monthsOf('2027-01-31', '2027-01-31')).toEqual(['2027-01']);
+    });
+
+    it('메이트 계획: 같은 날짜에 같은 강의, 칸 순서만 다르면 같은 계획, 이상한 값은 거른다', () => {
+        const mine: LecturePlan = { ...goal };
+        const got = cleanPlan(JSON.parse(JSON.stringify(mine)))!;
+        expect(lectureDays(got, {}, '2026-11-30')).toEqual(lectureDays(mine, {}, '2026-11-30'));
+        // 서버(jsonb)를 거치면 칸 순서가 바뀐다
+        const shuffled = { ...Object.fromEntries(Object.entries(got).reverse()), targets: Object.fromEntries(Object.entries(got.targets!).reverse()) };
+        expect(newerPlan(got, shuffled)).toBeNull();
+        expect(newerPlan(mine, got)).toBeNull();
+        expect(newerPlan(mine, { ...got, busy: [5] })?.busy).toEqual([5]);
+        expect(newerPlan(undefined, got)).toEqual(got);
+        // 공유를 껐거나 망가진 계획이면 내 계획을 그대로 둔다
+        for (const bad of [undefined, null, 'x', {}, { ...got, courses: ['없음'] }, { ...got, courses: 3 }, { ...got, start: '2026-13-40' }, { ...got, start: null }, { ...got, targets: { 54079: ['2026-01-01', '2029-01-01'] } }])
+            expect(newerPlan(mine, bad)).toBeNull();
+        expect(cleanPlan({ ...got, busy: 'x', busyMin: 'x', targets: { 54079: [1, 2], 54647: ['a', 'b'] } })).toEqual({ ...got, busy: [], busyMin: 1, targets: {} });
+        expect(cleanPlan({ ...plan, targets: { 54079: ['2026-12', '2027-02'] } })!.targets).toEqual({ 54079: ['2026-12-01', '2027-02-28'] });
     });
 });
