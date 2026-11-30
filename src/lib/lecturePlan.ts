@@ -18,11 +18,11 @@ export interface PlanLesson {
 }
 const lessonsIn = (l: Lecture) => lessonsOf(l).map((x) => ({ ...x, min: x.min ?? l.min ?? 0 }));
 
-// 2026-11-30 에 정한 목표. 강좌마다 들을 달
+// 2026-11-30 에 정한 목표. 강좌마다 들을 기간
 export const MY_GOAL: Pick<LecturePlan, 'start' | 'end' | 'courses'> & { targets: Record<string, [string, string]> } = (() => {
     const dec = ['52402', '52403', '47328', '58349', '58213', '58445', '60732'];
-    const targets: Record<string, [string, string]> = { 54079: ['2027-01', '2027-01'], 54647: ['2027-01', '2027-02'], 55215: ['2027-02', '2027-02'] };
-    for (const id of dec) targets[id] = ['2026-12', '2026-12'];
+    const targets: Record<string, [string, string]> = { 54079: ['2027-01-01', '2027-01-31'], 54647: ['2027-01-01', '2027-02-28'], 55215: ['2027-02-01', '2027-02-28'] };
+    for (const id of dec) targets[id] = ['2026-12-01', '2026-12-31'];
     return { start: '2026-12-01', end: '2027-02-28', courses: [...dec, '54079', '54647', '55215'], targets };
 })();
 
@@ -33,50 +33,82 @@ export function monthsOf(start: string, end: string) {
     return out;
 }
 
+// 강좌의 목표 기간. 달로 저장된 예전 목표는 그 달의 첫날~마지막 날로
+export function periodOf(p: LecturePlan, id: string): [string, string] {
+    const t = p.targets?.[id];
+    if (!t) return [p.start, p.end];
+    return [t[0].length === 7 ? `${t[0]}-01` : t[0], t[1].length === 7 ? addDays(`${monthKey(addDays(`${t[1]}-28`, 4))}-01`, -1) : t[1]];
+}
+
+// 고른 강의들의 가장 이른 시작일과 가장 늦은 끝나는 날
+export function planRange(p: LecturePlan): [string, string] {
+    const all = p.courses.map((id) => periodOf(p, id));
+    if (!all.length) return [p.start, p.end];
+    return [all.map((x) => x[0]).sort()[0], all.map((x) => x[1]).sort().at(-1)!];
+}
+
+const CATCH_UP = 7; // 목표 기간이 지난 강의를 몰아 들을 날 수
+
 interface Item {
     lesson: PlanLesson;
     open: string;
-    due: number; // 같은 달 안에서의 순서. 강좌들이 섞여 나란히 나가게 함
+    due: number; // 들을 날(소수). 강좌들이 섞여 나란히 나가게 함
     today: boolean;
 }
 
-// 남은 강의를 남은 날에 나눈다. 매일 다시 계산하므로 밀린 강의는 뒤 날짜로 흩어지고, 오늘 들은 강의는 오늘 칸에 남는다
+// 강좌마다 남은 강의를 그 강좌의 남은 기간에 고르게 나눈다. 매일 다시 계산하므로 밀리면 뒤 날짜로 흩어지고, 오늘 들은 강의는 오늘 칸에 남는다
 export function lectureDays(p: LecturePlan, done: Record<string, string>, day: string) {
-    const first = day > p.start ? day : p.start;
-    const total = daysBetween(first, p.end) + 1;
-    const days = Array.from({ length: Math.max(0, Math.min(total, MAX_DAYS)) }, (_, i) => addDays(first, i));
-    const last = days.at(-1) ?? first;
+    const [start, end] = planRange(p);
+    const first = day > start ? day : start;
+    const days = Array.from({ length: Math.max(0, Math.min(daysBetween(first, end) + 1, MAX_DAYS)) }, (_, i) => addDays(first, i));
     let left = 0;
-    const byMonth = new Map<string, Item[]>(monthsOf(first, last).map((m) => [m, []]));
-    const clamp = (m: string) => (m < monthKey(first) ? monthKey(first) : m > monthKey(last) ? monthKey(last) : m);
 
-    for (const { t, l } of COURSES.filter((c) => p.courses.includes(c.l.id!))) {
-        const all = lessonsIn(l);
-        const rest = all.map((x, i) => ({ x, i })).filter(({ x }) => !done[x.key] || done[x.key] === first);
-        const open = l.open && l.open > first ? l.open : first;
-        if (open > last || !days.length) {
+    const courses = COURSES.filter((c) => p.courses.includes(c.l.id!)).flatMap(({ t, l }) => {
+        const rest = lessonsIn(l).filter((x) => !done[x.key] || done[x.key] === first);
+        const [a, b] = periodOf(p, l.id!);
+        const late = b < first;
+        const to = late ? addDays(first, CATCH_UP - 1) : b;
+        const from = [a, l.open ?? first, first].sort().at(-1)!;
+        const win = days.filter((d) => d >= from && d <= to);
+        if (!win.length) {
             left += rest.length;
-            continue;
+            return [];
         }
-        const target = p.targets?.[l.id!];
-        const months = target && monthsOf(`${target[0]}-01`, `${target[1]}-01`);
-        const from = daysBetween(first, open);
-        const groups = new Map<string, typeof rest>();
-        rest.forEach((r, k) => {
-            // 목표 달이 있으면 강좌 전체를 달 수로 똑같이 나눈 몫(지난달 몫은 이번 달로), 없으면 남은 날에 고르게
-            const m = months?.length ? clamp(months[Math.floor((r.i * months.length) / all.length)]) : monthKey(days[Math.floor(from + ((days.length - from) * (k + 0.5)) / rest.length)]);
-            const key = done[r.x.key] ? monthKey(first) : m < monthKey(open) ? monthKey(open) : m;
-            groups.set(key, [...(groups.get(key) ?? []), r]);
-        });
-        for (const [m, list] of groups)
-            list.forEach(({ x }, k) => byMonth.get(m)!.push({ lesson: { key: x.key, title: x.title, min: x.min, course: l.name, teacher: t.name }, open, due: (k + 0.5) / list.length, today: !!done[x.key] }));
+        return [{ t, l, rest, win, open: l.open && l.open > first ? l.open : first }];
+    });
+
+    // 바쁜 날 몫: 하루 평균보다 최소 강의 수가 적은 만큼 덜 배정
+    const perDay = courses.reduce((s, c) => s + c.rest.length / c.win.length, 0);
+    const busyWeight = perDay ? Math.min(1, p.busyMin / perDay) : 1;
+    // 강좌가 시작하거나 끝나는 날마다 구간을 끊는다. 한 구간 안에서는 모든 강좌가 구간 내내 이어짐
+    const cuts = new Set(courses.flatMap((c) => [c.win[0], addDays(c.win.at(-1)!, 1)]));
+    const segs: { days: string[]; pool: Item[] }[] = [];
+    const segOf = new Map<string, Item[]>();
+    for (const d of days) {
+        if (!segs.length || cuts.has(d)) segs.push({ days: [], pool: [] });
+        segs.at(-1)!.days.push(d);
+        segOf.set(d, segs.at(-1)!.pool);
     }
 
-    const out = [...byMonth].flatMap(([m, pool]) => spread(days.filter((d) => monthKey(d) === m), pool, p));
-    return { days: out, left };
+    for (const { t, l, rest, win, open } of courses) {
+        let sum = 0;
+        let ends = win.map((d) => (sum += isBusy(p, d) ? busyWeight : 1));
+        if (!sum) {
+            sum = win.length; // 쉬는 날뿐인 기간이면 그냥 고르게
+            ends = win.map((_, i) => i + 1);
+        }
+        const offset = daysBetween(first, win[0]);
+        rest.forEach((x, k) => {
+            const at = (sum * (k + 0.5)) / rest.length;
+            const i = ends.findIndex((e) => at < e);
+            const item = { lesson: { key: x.key, title: x.title, min: x.min, course: l.name, teacher: t.name }, open, due: offset + i + (at - (ends[i - 1] ?? 0)) / (ends[i] - (ends[i - 1] ?? 0)), today: !!done[x.key] };
+            (item.today ? segs[0].pool : segOf.get(win[i])!).push(item);
+        });
+    }
+    return { days: segs.flatMap((s) => spread(s.days, s.pool, p)), left };
 }
 
-// 한 달치 강의를 그달 날짜에 나눈다
+// 한 구간의 강의를 그 구간 날짜에 나눈다
 function spread(days: string[], pool: Item[], p: LecturePlan) {
     pool.sort((a, b) => Number(b.today) - Number(a.today) || a.due - b.due);
     let busyLeft = days.filter((d) => isBusy(p, d)).length;

@@ -131,10 +131,10 @@ export interface WordLog {
 
 // 기간 안에 들을 강의 계획. 날짜별 배분은 저장하지 않고 진도로 매번 계산한다
 export interface LecturePlan {
-    start: string;
+    start: string; // 따로 정하지 않은 강의의 기본 기간
     end: string;
     courses: string[]; // 강좌 번호
-    targets?: Record<string, [string, string]>; // 강좌 번호 → 들을 달 [첫 달, 마지막 달] 'YYYY-MM'. 없으면 기간 전체
+    targets?: Record<string, [string, string]>; // 강좌 번호 → 목표 기간 [시작일, 끝나는 날]. 없으면 기본 기간(start~end). 예전 기록은 'YYYY-MM'
     busy: number[]; // 바쁜 요일, 0=일 ~ 6=토
     busyMin: number; // 바쁜 날 최소 강의 수
 }

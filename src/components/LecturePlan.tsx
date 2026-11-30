@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toggleLesson } from '../lib/actions';
 import { addDays, daysBetween, fmtMin, shortDay, today, weekdayName } from '../lib/date';
-import { COURSES, lectureDays, MAX_DAYS, monthsOf, MY_GOAL } from '../lib/lecturePlan';
+import { COURSES, lectureDays, MAX_DAYS, monthsOf, MY_GOAL, periodOf, planRange } from '../lib/lecturePlan';
 import { update, useData } from '../lib/store';
 import type { LecturePlan } from '../lib/types';
 import { lessonsOf, TEACHERS } from '../data/lectures';
@@ -15,11 +15,11 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
     const done = useData().lessons;
     const [p, setP] = useState<LecturePlan>(init ?? { start: today(), end: addDays(today(), 30), courses: [], busy: [], busyMin: 1 });
     const set = (x: Partial<LecturePlan>) => setP({ ...p, ...x });
-    const len = p.start && p.end ? daysBetween(p.start, p.end) + 1 : 0;
-    const error = !p.start || !p.end ? '기간을 정해 주세요' : len < 1 ? '끝나는 날이 시작일보다 빨라요' : len > MAX_DAYS ? '기간은 1년까지 정할 수 있어요' : !p.courses.length ? '들을 강의를 골라 주세요' : '';
+    const [from, to] = planRange(p);
+    const len = p.start && p.end ? daysBetween(from, to) + 1 : 0;
+    const error = !p.start || !p.end ? '기본 기간을 정해 주세요' : p.start > p.end ? '끝나는 날이 시작일보다 빨라요' : len > MAX_DAYS ? '기간은 모두 합쳐 1년까지 정할 수 있어요' : !p.courses.length ? '들을 강의를 골라 주세요' : '';
     const r = error ? null : lectureDays(p, done, today());
-    const months = len > 0 && len <= MAX_DAYS ? monthsOf(p.start, p.end) : [];
-    const byMonth = r ? monthsOf(r.days[0]?.date ?? p.start, p.end).map((m) => ({ m, days: r.days.filter((d) => d.date.startsWith(m)) })) : [];
+    const byMonth = r ? monthsOf(r.days[0]?.date ?? from, to).map((m) => ({ m, days: r.days.filter((d) => d.date.startsWith(m)) })) : [];
     const setTarget = (id: string, v?: [string, string]) => {
         const targets = { ...p.targets };
         if (v) targets[id] = v;
@@ -35,13 +35,13 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
             <div className="grid grid-cols-2 gap-2">
                 <div>
                     <label className={label} htmlFor="lp-start">
-                        시작일
+                        기본 시작일
                     </label>
                     <input id="lp-start" type="date" className={inputCls} value={p.start} onChange={(e) => set({ start: e.target.value })} />
                 </div>
                 <div>
                     <label className={label} htmlFor="lp-end">
-                        끝나는 날
+                        기본 끝나는 날
                     </label>
                     <input id="lp-end" type="date" className={inputCls} value={p.end} onChange={(e) => set({ end: e.target.value })} />
                 </div>
@@ -70,7 +70,7 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
                 </>
             )}
 
-            <div className={label}>꼭 들을 강의</div>
+            <div className={label}>꼭 들을 강의 (고르면 강의마다 기간을 정할 수 있어요)</div>
             {TEACHERS.map((t) => (
                 <section key={t.name} className="mb-3">
                     <h3 className="text-[14px] font-bold text-brand mt-2">
@@ -87,7 +87,7 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
                                 </span>
                                 <span className="shrink-0 text-[13px] text-[#8b95a1]">{lessonsOf(l).filter((x) => !done[x.key]).length}강 남음</span>
                                 </div>
-                                {p.courses.includes(l.id!) && months.length > 1 && <TargetSelect name={l.name} months={months} value={p.targets?.[l.id!]} onChange={(v) => setTarget(l.id!, v)} />}
+                                {p.courses.includes(l.id!) && <PeriodFields name={l.name} n={lessonsOf(l).filter((x) => !done[x.key]).length} value={periodOf(p, l.id!)} custom={!!p.targets?.[l.id!]} onChange={(v) => setTarget(l.id!, v)} />}
                             </li>
                         ))}
                     </ul>
@@ -133,28 +133,28 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
     );
 }
 
-function TargetSelect({ name, months, value, onChange }: { name: string; months: string[]; value?: [string, string]; onChange: (v?: [string, string]) => void }) {
-    const opt = (m: string) => (
-        <option key={m} value={m}>
-            {Number(m.slice(5))}월
-        </option>
-    );
-    const cls = `${inputCls} !w-auto !py-1 text-[13px]`;
-    const list = [...new Set([...months, ...(value ?? [])])].sort(); // 기간 밖으로 밀려난 목표도 보이게
+function PeriodFields({ name, n, value, custom, onChange }: { name: string; n: number; value: [string, string]; custom: boolean; onChange: (v?: [string, string]) => void }) {
+    const cls = `${inputCls} !w-auto min-w-0 flex-1 !px-2 !py-1.5 text-[13px]`;
+    const len = daysBetween(value[0], value[1]) + 1;
     return (
-        <div className="flex items-center gap-2 pl-9 mt-1 text-[13px]">
-            <select aria-label={`${name} 시작 달`} className={cls} value={value?.[0] ?? ''} onChange={(e) => onChange(e.target.value ? [e.target.value, value && value[1] > e.target.value ? value[1] : e.target.value] : undefined)}>
-                <option value="">기간 전체</option>
-                {list.map(opt)}
-            </select>
-            {value && (
-                <>
-                    ~
-                    <select aria-label={`${name} 끝 달`} className={cls} value={value[1]} onChange={(e) => onChange([value[0], e.target.value])}>
-                        {list.filter((m) => m >= value[0]).map(opt)}
-                    </select>
-                </>
-            )}
+        <div className="pl-9 mt-1">
+            <div className="flex items-center gap-1.5">
+                <input type="date" aria-label={`${name} 목표 시작일`} className={cls} value={value[0]} onChange={(e) => e.target.value && onChange([e.target.value, value[1] < e.target.value ? e.target.value : value[1]])} />
+                ~
+                <input type="date" aria-label={`${name} 목표 끝나는 날`} className={cls} value={value[1]} onChange={(e) => e.target.value && onChange([value[0] > e.target.value ? e.target.value : value[0], e.target.value])} />
+            </div>
+            <p className="flex justify-between text-[12px] text-[#8b95a1] mt-1">
+                {len > 0 && (
+                    <span>
+                        {len}일 · 하루 약 {Math.round((n / len) * 10) / 10}강
+                    </span>
+                )}
+                {custom && (
+                    <button type="button" className="underline" onClick={() => onChange(undefined)}>
+                        기본 기간으로
+                    </button>
+                )}
+            </p>
         </div>
     );
 }
@@ -170,11 +170,11 @@ export function LecturePlanCard() {
 
     const r = lectureDays(p, data.lessons, today());
     const left = r.left;
-    const days = r.days.some((d) => d.lessons.length) ? r.days : [];
+    const days = r.days.some((d) => d.lessons.length) ? r.days.filter((d) => d.lessons.length) : [];
     return (
         <Card title="내 강의 계획" extra={<Chip onClick={() => setEdit(true)}>바꾸기</Chip>}>
             <p className="text-[14px] text-[#6b7684] dark:text-[#9aa1aa]">
-                {shortDay(p.start)} ~ {shortDay(p.end)}
+                {shortDay(planRange(p)[0])} ~ {shortDay(planRange(p)[1])}
                 {p.busy.length > 0 && ` · 바쁜 날 ${[1, 2, 3, 4, 5, 6, 0].filter((i) => p.busy.includes(i)).map((i) => WEEK[i]).join('·')}`}
             </p>
             {left > 0 && <p className="text-[13px] font-semibold text-[#e42939] mt-1">{r.days.length ? `${left}강은 기간 안에 개강하지 않아요` : `기간이 끝났고 ${left}강이 남았어요`}</p>}

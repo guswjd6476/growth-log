@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lectureDays, MY_GOAL, monthsOf } from './lecturePlan';
+import { lessonsOf } from '../data/lectures';
+import { COURSES, lectureDays, MY_GOAL, monthsOf, periodOf, planRange } from './lecturePlan';
 import type { LecturePlan } from './types';
 
 // 2026-12-01 은 화요일. 월·수가 바쁜 날, 개념.ZIP 20강 + 시발점 대수 67강
@@ -56,37 +57,55 @@ describe('강의 계획', () => {
         expect(lectureDays(plan, {}, '2027-01-01')).toEqual({ days: [], left: 87 });
     });
 
-    it('강좌마다 목표 달을 지키고, 두 달 강좌는 반씩 나눈다', () => {
-        const p: LecturePlan = { ...MY_GOAL, busy: [1, 3], busyMin: 2 };
-        const r = lectureDays(p, {}, '2026-11-30');
-        const months = (course: string) => {
-            const n: Record<string, number> = {};
-            for (const d of r.days) for (const x of d.lessons) if (x.course === course) n[d.date.slice(0, 7)] = (n[d.date.slice(0, 7)] ?? 0) + 1;
-            return n;
-        };
-        expect(Object.keys(months('NOBAE 공통수학1'))).toEqual(['2026-12']);
-        expect(Object.keys(months('ZPedia 압축개념'))).toEqual(['2026-12']);
-        expect(months('시발점 대수')).toEqual({ '2027-01': 67 });
-        expect(months('시발점 미적분Ⅰ')).toEqual({ '2027-01': 42, '2027-02': 41 });
-        expect(Object.keys(months('시발점 확률과 통계'))).toEqual(['2027-02']);
-        expect(r.left).toBe(0);
-        expect(r.days.filter((d) => d.busy).every((d) => d.lessons.length <= 2)).toBe(true);
-        // 강좌 순서
-        const keys = r.days.flatMap((d) => d.lessons).filter((x) => x.course === '시발점 미적분Ⅰ').map((x) => Number(x.key.split(':')[1]));
-        expect(keys).toEqual([...keys].sort((a, b) => a - b));
+    const goal: LecturePlan = { ...MY_GOAL, busy: [1, 3], busyMin: 2 };
+    const dates = (r: ReturnType<typeof lectureDays>, course: string) => r.days.flatMap((d) => d.lessons.filter((x) => x.course === course).map(() => d.date));
+
+    it('강좌마다 목표 기간 안에 다 들어가고 순서를 지킨다', () => {
+        for (const now of ['2026-11-30', '2026-12-15', '2026-12-31', '2027-01-20', '2027-02-27']) {
+            const r = lectureDays(goal, {}, now);
+            expect(r.left).toBe(0);
+            for (const { l } of COURSES.filter((c) => goal.courses.includes(c.l.id!))) {
+                const got = dates(r, l.name);
+                expect([now, l.name, got.length]).toEqual([now, l.name, lessonsOf(l).length]);
+                const [a, b] = periodOf(goal, l.id!);
+                if (b >= now) expect(got[0] >= a && got.at(-1)! <= b).toBe(true);
+                const keys = r.days.flatMap((d) => d.lessons).filter((x) => x.course === l.name).map((x) => Number(x.key.split(':')[1]));
+                expect(keys).toEqual([...keys].sort((x, y) => x - y));
+            }
+        }
     });
 
-    it('못 끝낸 지난달 몫은 이번 달로 넘어온다', () => {
-        const r = lectureDays({ ...MY_GOAL, busy: [], busyMin: 1, courses: ['54647', '55215'] }, {}, '2027-02-10');
-        expect(r.days[0].date).toBe('2027-02-10');
-        expect(count(r)).toBe(83 + 49);
+    it('기간에 고르게: 강좌가 겹쳐도 하루 강의 수가 튀지 않고, 긴 기간 강좌는 절반 지점에서 절반쯤', () => {
+        const r = lectureDays({ ...goal, busy: [] }, {}, '2026-11-30');
+        for (const m of ['2026-12', '2027-01', '2027-02']) {
+            const n = r.days.filter((d) => d.date.startsWith(m)).map((d) => d.lessons.length);
+            expect(Math.max(...n) - Math.min(...n)).toBeLessThanOrEqual(1);
+        }
+        const half = dates(r, '시발점 미적분Ⅰ').filter((d) => d <= '2027-01-30').length;
+        expect(Math.abs(half - 83 / 2)).toBeLessThanOrEqual(3);
     });
 
-    it('목표 달 강의를 앞서 들으면 남은 만큼만', () => {
-        const done = Object.fromEntries(Array.from({ length: 43 }, (_, i) => [`54647:${i + 2}`, '2027-01-03']));
-        const r = lectureDays({ ...MY_GOAL, busy: [], busyMin: 1, courses: ['54647'] }, done, '2027-01-10');
-        expect(r.days.filter((d) => d.date < '2027-02-01').every((d) => !d.lessons.length)).toBe(true);
-        expect(count(r)).toBe(40);
+    it('기간이 어긋나게 겹쳐도 바쁜 날은 최소만', () => {
+        const p: LecturePlan = { ...plan, busyMin: 1, targets: { 71640: ['2026-12-03', '2026-12-13'], 54079: ['2026-12-08', '2027-01-20'] } };
+        const r = lectureDays(p, {}, '2026-12-01');
+        expect(count(r)).toBe(87);
+        expect(r.days.filter((d) => d.busy).every((d) => d.lessons.length <= 1)).toBe(true);
+        expect(dates(r, '2028 개념.ZIP').at(-1)! <= '2026-12-13').toBe(true);
+    });
+
+    it('목표 기간이 지난 강의는 일주일 안에 몰아서, 전체가 끝나면 남은 강의로', () => {
+        const r = lectureDays({ ...goal, busy: [] }, {}, '2027-01-10');
+        expect(dates(r, 'V 단어')).toHaveLength(22);
+        expect(dates(r, 'V 단어').at(-1)! <= '2027-01-16').toBe(true);
+        expect(lectureDays(goal, {}, '2027-03-01').days).toEqual([]);
+    });
+
+    it('달로 저장된 예전 목표도 읽는다', () => {
+        const old: LecturePlan = { ...plan, targets: { 54079: ['2026-12', '2027-02'] } };
+        expect(periodOf(old, '54079')).toEqual(['2026-12-01', '2027-02-28']);
+        expect(periodOf(old, '71640')).toEqual([plan.start, plan.end]);
+        expect(periodOf({ ...old, targets: { 54079: ['2026-12', '2026-12'] } }, '54079')[1]).toBe('2026-12-31');
+        expect(planRange(old)).toEqual(['2026-12-01', '2027-02-28']);
     });
 
     it('달 목록', () => {
