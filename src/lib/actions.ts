@@ -76,3 +76,5 @@ export function setDayLine(day: string, line: string, mood?: number) {
         d.days[day] = { ...(d.days[day] ?? {}), line, ...(mood ? { mood } : {}) };
     });
 }
+
+export const toggleLesson = (key: string) => update((d) => void (d.lessons[key] = d.lessons[key] ? '' : today()));

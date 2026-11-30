@@ -128,13 +128,17 @@ export interface WordLog {
     count: number; // 이날 푼 문제 수
 }
 
-export interface Curriculum {
-    days: 100 | 150;
+// 기간 안에 들을 강의 계획. 날짜별 배분은 저장하지 않고 진도로 매번 계산한다
+export interface LecturePlan {
     start: string;
+    end: string;
+    courses: string[]; // 강좌 번호
+    busy: number[]; // 바쁜 요일, 0=일 ~ 6=토
+    busyMin: number; // 바쁜 날 최소 강의 수
 }
 
 export interface Settings {
-    curriculum?: Curriculum; // 수능 기본기 커리큘럼
+    lecturePlan?: LecturePlan;
     mode: Mode;
     theme: 'system' | 'light' | 'dark';
     wipLimit: number; // 동시에 읽는 책·진행 목표 수 제한
@@ -166,5 +170,6 @@ export interface Data {
     reviews: Record<string, Record<string, string>>; // 주 시작일 → 질문 → 답
     words: Record<string, WordState>; // 영단어 → 암기 상태
     wordLog: Record<string, WordLog>; // 날짜 → 그날 영단어 공부
+    lessons: Record<string, string>; // '강좌번호:순서' → 들은 날. 체크를 풀면 '' (합칠 때 다른 기기 값이 되살아나지 않게)
     settings: Settings;
 }

@@ -22,6 +22,7 @@ export const emptyData = (): Data => ({
     reviews: {},
     words: {},
     wordLog: {},
+    lessons: {},
     settings: {
         mode: 'plan',
         theme: 'system',
