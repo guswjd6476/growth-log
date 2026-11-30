@@ -87,11 +87,11 @@ export const TEACHERS: Teacher[] = [
         site: '메가스터디',
         home: mega('woojinmath'),
         now: [
-            { name: '시발점 공통수학1', n: 43, min: 40, id: '52477', note: '완강' },
-            { name: '시발점 공통수학2', n: 51, min: 47, id: '52478', note: '완강' },
+            { name: 'NOBAE 공통수학1', n: 21, min: 45, id: '52402', note: '완강' },
+            { name: 'NOBAE 공통수학2', n: 24, min: 39, id: '52403', note: '완강' },
             { name: 'NOBAE 도형가이드', n: 27, min: 44, id: '47328', note: '완강' },
-            { name: 'NOBAE 공통수학1', n: 21, min: 45, id: '52402', note: '선택, 기초가 약할 때. 완강' },
-            { name: 'NOBAE 공통수학2', n: 24, min: 39, id: '52403', note: '선택, 기초가 약할 때. 완강' },
+            { name: '시발점 공통수학1', n: 43, min: 40, id: '52477', note: '선택, 완강' },
+            { name: '시발점 공통수학2', n: 51, min: 47, id: '52478', note: '선택, 완강' },
         ],
         mar: [
             { name: '시발점 대수', n: 68, min: 56, id: '54079', note: '완강' },

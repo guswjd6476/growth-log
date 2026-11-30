@@ -64,7 +64,7 @@ describe('강의 계획', () => {
             for (const d of r.days) for (const x of d.lessons) if (x.course === course) n[d.date.slice(0, 7)] = (n[d.date.slice(0, 7)] ?? 0) + 1;
             return n;
         };
-        expect(Object.keys(months('시발점 공통수학1'))).toEqual(['2026-12']);
+        expect(Object.keys(months('NOBAE 공통수학1'))).toEqual(['2026-12']);
         expect(Object.keys(months('ZPedia 압축개념'))).toEqual(['2026-12']);
         expect(months('시발점 대수')).toEqual({ '2027-01': 67 });
         expect(months('시발점 미적분Ⅰ')).toEqual({ '2027-01': 42, '2027-02': 41 });

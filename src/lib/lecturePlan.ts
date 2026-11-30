@@ -20,7 +20,7 @@ const lessonsIn = (l: Lecture) => lessonsOf(l).map((x) => ({ ...x, min: x.min ??
 
 // 2026-11-30 에 정한 목표. 강좌마다 들을 달
 export const MY_GOAL: Pick<LecturePlan, 'start' | 'end' | 'courses'> & { targets: Record<string, [string, string]> } = (() => {
-    const dec = ['52477', '52478', '47328', '58349', '58213', '58445', '60732'];
+    const dec = ['52402', '52403', '47328', '58349', '58213', '58445', '60732'];
     const targets: Record<string, [string, string]> = { 54079: ['2027-01', '2027-01'], 54647: ['2027-01', '2027-02'], 55215: ['2027-02', '2027-02'] };
     for (const id of dec) targets[id] = ['2026-12', '2026-12'];
     return { start: '2026-12-01', end: '2027-02-28', courses: [...dec, '54079', '54647', '55215'], targets };
