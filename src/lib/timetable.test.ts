@@ -60,10 +60,10 @@ describe('시간표', () => {
     it('짧은 강의가 앞 빈 시간에 들어가더라도 같은 강좌 순서는 지킨다', () => {
         const d = emptyData();
         d.settings.lecturePlan = { start: D, end: D, courses: ['54079'], busy: [], busyMin: 1 };
-        d.tasks = [task('학교', { time: '09:00', endTime: '16:00' })]; // 앞엔 60분만 비어 있음. 1강 8분, 2강 86분, 3강 35분
-        placeAll(d, D, { from: 480, to: 1080 }, () => String(Math.random()), D);
+        d.tasks = [task('학교', { time: '09:00', endTime: '16:00' })]; // 앞엔 60분만 비어 있음. 2번 86분, 3번 35분, 4번 90분
+        placeAll(d, D, { from: 480, to: 1140 }, () => String(Math.random()), D);
         const order = blocksOn(d, D, D).flatMap((b) => (b.task?.lessonKey ? [Number(b.task.lessonKey.split(':')[1])] : []));
-        expect(order).toEqual([1, 2]); // 3강은 18시 안에 안 들어감
+        expect(order).toEqual([2, 3]); // 4번은 19시 안에 안 들어감
     });
 
     it('강의 블록을 끝내면 진도에, 진도를 체크하면 블록에', () => {

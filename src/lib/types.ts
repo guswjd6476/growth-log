@@ -134,6 +134,7 @@ export interface LecturePlan {
     start: string;
     end: string;
     courses: string[]; // 강좌 번호
+    targets?: Record<string, [string, string]>; // 강좌 번호 → 들을 달 [첫 달, 마지막 달] 'YYYY-MM'. 없으면 기간 전체
     busy: number[]; // 바쁜 요일, 0=일 ~ 6=토
     busyMin: number; // 바쁜 날 최소 강의 수
 }

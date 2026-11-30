@@ -50,7 +50,8 @@ export function lessonsOf(l: Lecture) {
     }
     // 아직 안 올라온 강의 자리
     while (out.length < (l.n ?? 0)) out.push({ key: `${l.id}:${out.length + 1}`, title: `${out.length + 1}번째 강의 (제목 공개 전)` });
-    return out;
+    // 데이터에서 지우면 뒤 강의 번호가 당겨져 기존 진도가 밀리므로 보여 줄 때만 뺀다
+    return out.filter((x) => !['Road Map', '선배 추천'].includes(x.title));
 }
 
 const LAST = '작년(2027) 강의 수';
@@ -85,8 +86,15 @@ export const TEACHERS: Teacher[] = [
         subject: '수학',
         site: '메가스터디',
         home: mega('woojinmath'),
-        now: [{ name: '시발점 대수', n: 68, min: 56, id: '54079', note: '완강' }],
+        now: [
+            { name: '시발점 공통수학1', n: 43, min: 40, id: '52477', note: '완강' },
+            { name: '시발점 공통수학2', n: 51, min: 47, id: '52478', note: '완강' },
+            { name: 'NOBAE 도형가이드', n: 27, min: 44, id: '47328', note: '완강' },
+            { name: 'NOBAE 공통수학1', n: 21, min: 45, id: '52402', note: '선택, 기초가 약할 때. 완강' },
+            { name: 'NOBAE 공통수학2', n: 24, min: 39, id: '52403', note: '선택, 기초가 약할 때. 완강' },
+        ],
         mar: [
+            { name: '시발점 대수', n: 68, min: 56, id: '54079', note: '완강' },
             { name: '시발점 미적분Ⅰ', n: 84, min: 54, id: '54647', note: '완강' },
             { name: '시발점 확률과 통계', n: 50, min: 55, id: '55215', note: '완강' },
             { name: 'Drill ZERO 1 대수', n: 12, min: 53, id: '57593', note: '완강, 수분감 선수 강좌' },
@@ -111,12 +119,13 @@ export const TEACHERS: Teacher[] = [
         site: '메가스터디',
         home: mega('sayyeah97'),
         now: [
-            { name: '2028 V 올인원', n: 22, min: 60, id: '60981', note: '10강까지 올라옴' },
             { name: 'V 단어', n: 22, min: 43, id: '58349', note: LAST },
-            { name: '2028 V 올인원 베이직', n: 13, min: 57, id: '60829', note: '선택, 기초가 약할 때. 완강' },
+            { name: 'V 스타트', n: 25, min: 54, id: '58213', note: LAST },
+            { name: 'V 구문', n: 15, min: 63, id: '58445', note: LAST },
         ],
         mar: [
-            { name: 'V 구문', n: 15, min: 63, id: '58445', note: LAST },
+            { name: '2028 V 올인원', n: 22, min: 60, id: '60981', note: '10강까지 올라옴' },
+            { name: '2028 V 올인원 베이직', n: 13, min: 57, id: '60829', note: '선택, 기초가 약할 때. 완강' },
             { name: 'V 어법', n: 10, min: 55, id: '58749', note: LAST },
             { name: 'V 유형독해', n: 25, min: 57, id: '58768', note: LAST },
         ],
@@ -153,30 +162,28 @@ export const TEACHERS: Teacher[] = [
         ],
     },
     {
-        name: '이규철',
+        name: '장풍',
         subject: '통합과학',
-        site: '이투스',
-        home: etoos(200555),
+        site: '메가스터디',
+        home: mega('wkdtjdrb'),
         now: [
-            {
-                name: '2028 리터-러쉬',
-                n: 50,
-                min: 40,
-                id: '71546',
-                note: '12월엔 통합과학1(0~6주차)까지, 주 2회 업로드',
-            },
-            { name: '2028 개념 기본 300제', n: 20, min: 30, id: '71584', note: '12월엔 156번까지, 주 2회 업로드' },
+            { name: 'ZPedia 압축개념', n: 28, min: 45, id: '60732', note: '기본개념과 둘 중 하나. 배웠는데 흐릿할 때, 18강까지 올라옴' },
+            { name: 'ZPedia 기본개념', n: 50, min: 45, id: '60952', note: '압축개념과 둘 중 하나. 처음이거나 원점수 37점 이하일 때, 15강까지 올라옴' },
+            { name: '2028 수능 예시문항 분석', n: 3, min: 49, id: '56895', note: '완강' },
+            { name: '기초 통과', n: 20, min: 41, id: '54881', note: '선택, 개념이 어려울 때. 완강' },
         ],
         mar: [
-            { name: '리터-러쉬·300제 통합과학2', note: '7~10주차, 157~300번. 진도는 12월 칸에서 이어서 체크' },
-            { name: '2028 통개철', n: 40, min: 30, id: '71754', open: '2026-12-14', note: '12/14 개강, 리터-러쉬 다음 개념 2회독' },
+            { name: 'ZProcess 자료해석', note: SOON },
+            { name: 'ZPattern N제', note: SOON },
+            { name: 'BUILD UP 이해편', n: 15, min: 47, id: '59778', note: '선택, 완강' },
+            { name: 'BUILD UP 암기편', n: 13, min: 38, id: '59779', note: '선택, 완강' },
+            { name: 'BUILD UP 모의고사', n: 5, min: 69, id: '59881', note: '선택, 이해편·암기편 뒤에. 완강' },
         ],
         after: [
-            { name: '통문철 (문제풀이)', note: SOON },
-            { name: '문풀 심화 400제', note: SOON },
-            { name: '주특기 (주제별 N제)', note: '6평 뒤' },
-            { name: '기분처리 (기출 분석)', note: '6·8평 뒤' },
-            { name: '처리업 파이널 모의고사 시즌1~3', note: SOON },
+            { name: 'ZPeak 고난도', note: SOON },
+            { name: 'ZPattern 고난도 N제', note: `선택, ${SOON}` },
+            { name: 'ZPT 암기 특강', note: `선택, ${SOON}` },
+            { name: 'ZPass 모의고사', note: SOON },
         ],
     },
 ];

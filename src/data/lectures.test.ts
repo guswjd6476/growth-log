@@ -6,8 +6,9 @@ import { mergeData } from '../lib/logic';
 const all = TEACHERS.flatMap((t) => [...t.now, ...t.mar, ...t.after]).filter((l) => l.n);
 
 describe('강의 리스트', () => {
-    it('모든 강좌의 강의 수가 공식 강의 수와 같고 진도 키가 안 겹친다', () => {
-        for (const l of all) expect([l.name, lessonsOf(l).length]).toEqual([l.name, l.n]);
+    it('모든 강좌의 강의 수가 공식 강의 수와 같고(Road Map·선배 추천은 빼고) 진도 키가 안 겹친다', () => {
+        for (const l of all) expect([l.name, lessonsOf(l).length]).toEqual([l.name, l.n! - (['54079', '54647', '55215', '52402', '52403', '47328'].includes(l.id!) ? 1 : 0)]);
+        expect(lessonsOf(all.find((l) => l.id === '54079')!)[0]).toMatchObject({ key: '54079:2', title: 'Theme 1. 거듭제곱근의 뜻과 성질 ①' }); // 기존 진도 번호 그대로
         const keys = all.flatMap(lessonsOf).map((x) => x.key);
         expect(new Set(keys).size).toBe(keys.length);
     });
