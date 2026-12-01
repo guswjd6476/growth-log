@@ -1,4 +1,4 @@
-import { lectureDays } from './lecturePlan';
+import { planSchedule } from './lecturePlan';
 import { parseDay, today } from './date';
 import type { Data, Routine, Task } from './types';
 
@@ -82,7 +82,7 @@ export interface TrayItem {
     lessonKey?: string;
 }
 
-// 아직 시간을 안 정한 것: 그날(오늘이면 밀린 것까지) 할 일 + 내 강의 계획의 그날 강의
+// 아직 시간을 안 정한 것: 그날(오늘이면 밀린 것까지) 할 일 + 내 강의 계획의 그날 강의(오늘이면 밀린 강의 먼저)
 export function trayOn(d: Data, day: string, now = today()): TrayItem[] {
     if (day < now) return [];
     const tasks = d.tasks
@@ -90,7 +90,8 @@ export function trayOn(d: Data, day: string, now = today()): TrayItem[] {
         .map((t): TrayItem => ({ key: t.id, title: t.title, sub: t.category, min: t.planMin || 60, task: t }));
     const plan = d.settings.lecturePlan;
     const placed = new Set(d.tasks.filter((t) => t.lessonKey && !t.canceled).map((t) => t.lessonKey));
-    const lessons = (plan ? (lectureDays(plan, d.lessons, now).days.find((x) => x.date === day)?.lessons ?? []) : [])
+    const sch = plan && planSchedule(plan, d.lessons, now);
+    const lessons = (sch ? [...(day === now ? sch.missed : []), ...(sch.days.find((x) => x.date === day)?.lessons ?? [])] : [])
         .filter((x) => !d.lessons[x.key] && !placed.has(x.key))
         .map((x): TrayItem => ({ key: x.key, title: x.title, sub: `${x.teacher} · ${x.course}`, min: x.min || 60, lessonKey: x.key }));
     return [...tasks, ...lessons];

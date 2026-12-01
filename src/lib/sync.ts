@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
-import { newerPlan } from './lecturePlan';
+import { newerPlan, withDays } from './lecturePlan';
 import { emptyData, getData, normalize, replaceAll, subscribe, update } from './store';
 import { mateSummary, mergeData } from './logic';
 import { today } from './date';
@@ -79,6 +79,8 @@ function sync(): Promise<void> {
                 again = false;
                 await pullThenPush();
             } while (again);
+            // 날짜를 고정하지 않던 예전 계획. 서버 기록을 받은 뒤라야 낡은 설정이 덮어쓰지 않는다
+            if (getData().settings.lecturePlan && !getData().settings.lecturePlan!.days) update((d) => void (d.settings.lecturePlan = withDays(d.settings.lecturePlan!, d.lessons, today())));
             await followPlan().catch(() => {}); // 못 받으면 지금 계획 그대로, 다음 동기화 때 다시
             await publishSummary().catch(() => {}); // 메이트 요약은 실패해도 다음 동기화 때 다시
             setStatus({ state: 'idle', at: new Date().toISOString() });
@@ -128,7 +130,7 @@ async function followPlan() {
     const s = getData().settings;
     if (s.planFrom?.id !== id) return; // 받는 사이 따로 하기로 했거나 로그아웃함
     const plan = newerPlan(s.lecturePlan, row?.summary?.plan);
-    if (plan) update((d) => void (d.settings.lecturePlan = plan));
+    if (plan) update((d) => void (d.settings.lecturePlan = withDays(plan, d.lessons, today())));
 }
 
 // 메이트에게 보일 오늘 요약 (mate_profiles). 바뀐 게 없으면 안 올린다

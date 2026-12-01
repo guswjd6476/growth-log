@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { toggleLesson } from '../lib/actions';
 import { addDays, daysBetween, fmtMin, shortDay, today, weekdayName } from '../lib/date';
-import { COURSES, lectureDays, MAX_DAYS, monthsOf, MY_GOAL, periodOf, planRange } from '../lib/lecturePlan';
+import { COURSES, lectureDays, MAX_DAYS, monthsOf, MY_GOAL, periodOf, planRange, planSchedule, withDays, type PlanLesson } from '../lib/lecturePlan';
+import { go } from '../lib/nav';
 import { update, useData } from '../lib/store';
 import type { LecturePlan } from '../lib/types';
 import { lessonsOf, TEACHERS } from '../data/lectures';
@@ -123,7 +124,7 @@ function PlanForm({ init, onDone }: { init?: LecturePlan; onDone: () => void }) 
                     disabled={!r?.days.length}
                     onClick={() => {
                         update((d) => {
-                            d.settings.lecturePlan = p;
+                            d.settings.lecturePlan = withDays(p, d.lessons, today());
                             delete d.settings.planFrom; // 직접 고치면 메이트 계획을 그만 따라간다
                         });
                         onDone();
@@ -162,6 +163,42 @@ function PeriodFields({ name, n, value, custom, onChange }: { name: string; n: n
     );
 }
 
+function LessonRow({ x, note }: { x: PlanLesson; note?: string }) {
+    const on = !!useData().lessons[x.key];
+    return (
+        <li className="flex items-start gap-3 py-2">
+            <Check on={on} onClick={() => toggleLesson(x.key)} label={`${x.course} ${x.title}`} />
+            <div className="min-w-0 flex-1">
+                <div className={`text-[15px] ${on ? 'line-through text-[#b0b8c1]' : ''}`}>{x.title}</div>
+                <div className="text-[12px] text-[#8b95a1]">
+                    {x.teacher} · {x.course}
+                </div>
+            </div>
+            <span className="shrink-0 text-right text-[13px] text-[#8b95a1]">
+                {fmtMin(x.min)}
+                {note && <span className="block text-[12px] text-[#e42939]">{note}</span>}
+            </span>
+        </li>
+    );
+}
+
+// 오늘 화면: 못 들은 강의가 남아 있으면 알려 준다
+export function MissedLectures() {
+    const data = useData();
+    const p = data.settings.lecturePlan;
+    const missed = p ? planSchedule(p, data.lessons, today()).missed : [];
+    if (!missed.length) return null;
+    return (
+        <Card title={`밀린 강의 ${missed.length}강`} extra={<button type="button" className="text-sm text-brand font-semibold" onClick={() => go('curriculum')}>모두 보기</button>}>
+            <ul>
+                {missed.slice(0, 3).map((x) => (
+                    <LessonRow key={x.key} x={x} note={`${shortDay(x.date)} 몫`} />
+                ))}
+            </ul>
+        </Card>
+    );
+}
+
 export function LecturePlanCard() {
     const data = useData();
     // 목록에서 빠진 강사의 강좌는 계획에서도 뺀다
@@ -170,11 +207,11 @@ export function LecturePlanCard() {
     const [edit, setEdit] = useState(false);
     const from = data.settings.planFrom;
     const [show, setShow] = useState(7);
+    const [showMissed, setShowMissed] = useState(false);
     if (!p?.courses.length || edit) return <PlanForm init={p} onDone={() => setEdit(false)} />;
 
-    const r = lectureDays(p, data.lessons, today());
-    const left = r.left;
-    const days = r.days.some((d) => d.lessons.length) ? r.days.filter((d) => d.lessons.length) : [];
+    const { days, missed, left } = planSchedule(p, data.lessons, today());
+    const over = planRange(p)[1] < today();
     return (
         <Card title="내 강의 계획" extra={<Chip onClick={() => setEdit(true)}>바꾸기</Chip>}>
             <p className="text-[14px] text-[#6b7684] dark:text-[#9aa1aa]">
@@ -189,8 +226,30 @@ export function LecturePlanCard() {
                     </button>
                 </p>
             )}
-            {left > 0 && <p className="text-[13px] font-semibold text-[#e42939] mt-1">{r.days.length ? `${left}강은 기간 안에 개강하지 않아요` : `기간이 끝났고 ${left}강이 남았어요`}</p>}
-            {!days.length && !left && <Empty>고른 강의를 다 들었어요</Empty>}
+            {left > 0 && <p className="text-[13px] font-semibold text-[#e42939] mt-1">{left}강은 들을 날짜가 없어요. 바꾸기에서 기간을 늘려 주세요</p>}
+            {!days.length && !left && !missed.length && <Empty>고른 강의를 다 들었어요</Empty>}
+            {missed.length > 0 && (
+                <section className="mt-5">
+                    <h3 className="flex items-center gap-2 text-[14px] font-bold text-[#e42939]">
+                        밀린 강의 {missed.length}강
+                        {!over && (
+                            <button type="button" className="ml-auto text-[13px] font-semibold text-brand" onClick={() => update((d) => void (d.settings.lecturePlan = withDays(d.settings.lecturePlan!, d.lessons, today())))}>
+                                남은 날에 다시 나누기
+                            </button>
+                        )}
+                    </h3>
+                    <ul>
+                        {missed.slice(0, showMissed ? undefined : 5).map((x) => (
+                            <LessonRow key={x.key} x={x} note={`${shortDay(x.date)} 몫`} />
+                        ))}
+                    </ul>
+                    {missed.length > 5 && !showMissed && (
+                        <Btn kind="ghost" small className="w-full" onClick={() => setShowMissed(true)}>
+                            {missed.length - 5}강 더 보기
+                        </Btn>
+                    )}
+                </section>
+            )}
             {days.slice(0, show).map((d) => (
                 <section key={d.date} className="mt-5">
                     <h3 className="flex items-center gap-2 text-[14px] font-bold">
@@ -202,16 +261,7 @@ export function LecturePlanCard() {
                     </h3>
                     <ul>
                         {d.lessons.map((x) => (
-                            <li key={x.key} className="flex items-start gap-3 py-2">
-                                <Check on={!!data.lessons[x.key]} onClick={() => toggleLesson(x.key)} label={`${x.course} ${x.title}`} />
-                                <div className="min-w-0 flex-1">
-                                    <div className={`text-[15px] ${data.lessons[x.key] ? 'line-through text-[#b0b8c1]' : ''}`}>{x.title}</div>
-                                    <div className="text-[12px] text-[#8b95a1]">
-                                        {x.teacher} · {x.course}
-                                    </div>
-                                </div>
-                                <span className="shrink-0 text-[13px] text-[#8b95a1]">{fmtMin(x.min)}</span>
-                            </li>
+                            <LessonRow key={x.key} x={x} />
                         ))}
                     </ul>
                 </section>

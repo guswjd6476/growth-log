@@ -1,3 +1,4 @@
+import { MissedLectures } from '../components/LecturePlan';
 import { useState } from 'react';
 import { useData, update } from '../lib/store';
 import { addDays, fmtMin, shortDay, today, weekStart, weekdayName } from '../lib/date';
@@ -46,6 +47,7 @@ export default function TodayPage() {
                 )}
 
                 <CloseCheck />
+                <MissedLectures />
 
                 {mode === 'plan' ? <PlanCard /> : <ExploreCards />}
 

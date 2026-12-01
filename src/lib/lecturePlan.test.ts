@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lessonsOf } from '../data/lectures';
-import { cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, newerPlan, periodOf, planRange } from './lecturePlan';
+import { cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, newerPlan, periodOf, planProgress, planRange, planSchedule, readProgress, withDays } from './lecturePlan';
 import type { LecturePlan } from './types';
 
 // 2026-12-01 은 화요일. 월·수가 바쁜 날, 개념.ZIP 20강 + 시발점 대수 67강
@@ -128,5 +128,46 @@ describe('강의 계획', () => {
             expect(newerPlan(mine, bad)).toBeNull();
         expect(cleanPlan({ ...got, busy: 'x', busyMin: 'x', targets: { 54079: [1, 2], 54647: ['a', 'b'] } })).toEqual({ ...got, busy: [], busyMin: 1, targets: {} });
         expect(cleanPlan({ ...plan, targets: { 54079: ['2026-12', '2027-02'] } })!.targets).toEqual({ 54079: ['2026-12-01', '2027-02-28'] });
+    });
+
+    it('못 들은 강의는 밀린 강의로 남고, 체크하면 빠지고, 다시 나누면 남은 날로', () => {
+        const p = withDays(plan, {}, '2026-12-01');
+        const first = p.days!['2026-12-01'];
+        expect(planSchedule(p, {}, '2026-12-01')).toMatchObject({ missed: [], left: 0 });
+        const late = planSchedule(p, {}, '2026-12-03');
+        expect(late.missed.map((x) => x.key)).toEqual([...first, ...p.days!['2026-12-02']]);
+        expect(late.missed[0].date).toBe('2026-12-01');
+        // 남은 날짜는 그대로, 빠지거나 겹치는 강의 없음
+        expect(late.days[0].lessons.map((x) => x.key)).toEqual(p.days!['2026-12-03']);
+        expect(late.missed.length + late.days.flatMap((d) => d.lessons).length).toBe(87);
+        // 밀린 것을 오늘 들으면 오늘 칸에 체크된 채, 다음 날엔 사라짐
+        const done = { [first[0]]: '2026-12-03' };
+        expect(planSchedule(p, done, '2026-12-03').missed.map((x) => x.key)).not.toContain(first[0]);
+        expect(planSchedule(p, done, '2026-12-03').days[0].lessons.map((x) => x.key)).toContain(first[0]);
+        expect(JSON.stringify(planSchedule(p, done, '2026-12-04'))).not.toContain(`"${first[0]}"`);
+        // 미리 들은 강의는 뒤 날짜에서 빠지고, 체크를 풀면 돌아옴
+        const ahead = p.days!['2026-12-10'][0];
+        expect(planSchedule(p, { [ahead]: '2026-12-01' }, '2026-12-10').days[0].lessons.map((x) => x.key)).not.toContain(ahead);
+        expect(planSchedule(p, { [ahead]: '' }, '2026-12-10').days[0].lessons.map((x) => x.key)).toContain(ahead);
+        const again = withDays(p, done, '2026-12-03');
+        expect(planSchedule(again, done, '2026-12-03').missed).toEqual([]);
+        expect(Object.values(again.days!).flat()).toHaveLength(87);
+        // 기간이 다 지나도 남는다
+        expect(planSchedule(p, {}, '2027-01-05')).toMatchObject({ days: [], left: 0 });
+        expect(planSchedule(p, {}, '2027-01-05').missed).toHaveLength(87);
+    });
+
+    it('진도: 강좌마다 들은 수와 밀린 수, 이상한 값은 거른다', () => {
+        const p = withDays(plan, {}, '2026-12-01');
+        const pr = planProgress(p, { '71640:1': '2026-12-01', '71640:2': '' }, '2026-12-02');
+        expect(pr).toEqual({ courses: { 71640: 1, 54079: 0 }, missed: p.days!['2026-12-01'].filter((k) => k !== '71640:1').length });
+        expect(readProgress(JSON.parse(JSON.stringify(pr)))).toMatchObject({ done: 1, total: 87 });
+        for (const bad of [undefined, null, 'x', {}, { courses: null }, { courses: { 없음: 3 } }]) expect(readProgress(bad)).toBeNull();
+        expect(readProgress({ courses: { 71640: 999, 54079: {} }, missed: 'x' })).toMatchObject({ done: 20, total: 87, missed: 0 });
+    });
+
+    it('날짜 배분은 계획 비교·공유에 안 들어간다', () => {
+        expect(cleanPlan(withDays(plan, {}, '2026-12-01'))!.days).toBeUndefined();
+        expect(newerPlan(withDays(plan, {}, '2026-12-01'), plan)).toBeNull();
     });
 });

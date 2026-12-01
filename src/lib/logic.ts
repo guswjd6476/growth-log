@@ -1,5 +1,6 @@
 import type { Book, Data, Habit, LecturePlan, Session, Task } from './types';
 import { addDays, daysBetween, lastDays, parseDay, weekStart, yearKey } from './date';
+import { planProgress, type PlanProgress } from './lecturePlan';
 import { knownCount, passedDays, wordStreak } from './vocab';
 
 // 루틴(요일별 고정 할 일)을 그날 할 일로 깔아준다. 바뀐 게 없으면 같은 객체를 돌려준다.
@@ -266,6 +267,7 @@ export interface MateSummary {
     tasks?: { title: string; done: boolean }[];
     words?: MateWords; // 예전 버전 앱이 올린 요약엔 없음
     books?: MateBooks; // shareBooks 를 켰을 때만
+    progress?: PlanProgress; // 계획을 공유하거나 따라갈 때만. 받는 쪽에서 readProgress 로 검사
     plan?: LecturePlan; // sharePlan 을 켰을 때만. 받는 쪽에서 cleanPlan 으로 검사
 }
 
@@ -336,7 +338,8 @@ export function mateSummary(data: Data, day: string): MateSummary {
         words: mateWords(data, day),
         ...(data.settings.shareBooks ? { books: mateBooks(data, day) } : {}),
         // 따라가는 계획은 다시 공유하지 않는다 (서로 따라가며 계속 바뀌지 않게)
-        ...(data.settings.sharePlan && !data.settings.planFrom && data.settings.lecturePlan ? { plan: data.settings.lecturePlan } : {}),
+        ...(data.settings.sharePlan && !data.settings.planFrom && data.settings.lecturePlan ? { plan: { ...data.settings.lecturePlan, days: undefined } } : {}),
+        ...((data.settings.sharePlan || data.settings.planFrom) && data.settings.lecturePlan ? { progress: planProgress(data.settings.lecturePlan, data.lessons, day) } : {}),
     };
 }
 

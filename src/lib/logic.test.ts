@@ -143,6 +143,20 @@ describe('알림', () => {
         d.habits[0].checks['2026-11-10'] = {};
         expect(reminders(d, '2026-11-10', '07:30')).toHaveLength(0);
     });
+    it('아침엔 밀린 강의, 마감 점검 땐 오늘 못 들은 강의까지', () => {
+        const d = emptyData();
+        const at = (hm: string) => reminders(d, '2026-12-03', hm).map(([, b]) => b);
+        expect(at('08:00')).toEqual([]);
+        d.settings.lecturePlan = { start: '2026-12-01', end: '2026-12-31', courses: [], busy: [], busyMin: 1, days: { '2026-12-01': ['a:1', 'a:2'], '2026-12-03': ['a:3'], '2026-12-04': ['a:4'] } };
+        expect(at('08:00')).toEqual(['📚 밀린 강의 2강, 오늘 강의 1강이 남았어요']);
+        expect(at('08:01')).toEqual([]);
+        d.lessons = { 'a:1': '2026-12-02', 'a:2': '2026-12-03' };
+        expect(at('08:00')).toEqual([]);
+        expect(at('22:00')).toEqual(['📚 오늘 강의 1강이 남았어요']);
+        d.lessons['a:3'] = '2026-12-03';
+        expect(at('22:00')).toEqual([]);
+        expect(reminders({ ...d, lessons: undefined }, '2026-12-03', '08:00')).toHaveLength(1);
+    });
     it('뽀모도로는 끝난 그 1분 안에만 알린다', () => {
         const t = { kind: 'pomodoro', subject: '영어', startedAt: 0, phase: 'focus', focusMin: 25, breakMin: 5 };
         expect(timerDone(t, 25 * 60000)).toContain('집중 끝');
@@ -200,11 +214,16 @@ describe('공부 메이트 요약', () => {
         d.settings.lecturePlan = { start: day, end: day, courses: ['54079'], busy: [], busyMin: 1 };
         d.lessons = { '54079:1': day };
         expect(mateSummary(d, day).plan).toBeUndefined();
+        expect(mateSummary(d, day).progress).toBeUndefined();
         d.settings.sharePlan = true;
         expect(mateSummary(d, day).plan).toEqual(d.settings.lecturePlan);
-        expect(JSON.stringify(mateSummary(d, day))).not.toContain('54079:1'); // 진도는 안 올린다
+        d.settings.lecturePlan.days = { [day]: ['54079:2'] };
+        expect(JSON.stringify(mateSummary(d, day))).not.toContain('54079:'); // 강의별 체크와 날짜는 안 올린다
+        expect(mateSummary(d, day).progress).toMatchObject({ courses: { 54079: 0 }, missed: 0 });
         d.settings.planFrom = { id: 'x', name: '친구' };
+        d.settings.sharePlan = false;
         expect(mateSummary(d, day).plan).toBeUndefined();
+        expect(mateSummary(d, day).progress).toBeDefined(); // 따라가는 쪽도 진도는 보임
     });
     it('독서 기록은 켰을 때만, 완독은 최근 순으로', () => {
         const d = base();

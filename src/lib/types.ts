@@ -129,7 +129,7 @@ export interface WordLog {
     count: number; // 이날 푼 문제 수
 }
 
-// 기간 안에 들을 강의 계획. 날짜별 배분은 저장하지 않고 진도로 매번 계산한다
+// 기간 안에 들을 강의 계획. 세울 때 날짜별 배분(days)을 고정해 두어 못 들은 강의가 밀린 강의로 남는다
 export interface LecturePlan {
     start: string; // 따로 정하지 않은 강의의 기본 기간
     end: string;
@@ -137,6 +137,7 @@ export interface LecturePlan {
     targets?: Record<string, [string, string]>; // 강좌 번호 → 목표 기간 [시작일, 끝나는 날]. 없으면 기본 기간(start~end). 예전 기록은 'YYYY-MM'
     busy: number[]; // 바쁜 요일, 0=일 ~ 6=토
     busyMin: number; // 바쁜 날 최소 강의 수
+    days?: Record<string, string[]>; // 날짜 → 들을 강의 키. 각자 진도로 만들고 메이트에게 올리지 않는다. 예전 기록엔 없음
 }
 
 export interface Settings {

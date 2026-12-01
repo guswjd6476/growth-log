@@ -3,7 +3,8 @@
 interface RemindData {
     habits: { id: string; name: string; archived?: boolean; reminder?: string; checks: Record<string, unknown> }[];
     tasks: { date: string | null; done: boolean; canceled?: string }[];
-    settings: { closeHour: number };
+    lessons?: Record<string, string>;
+    settings: { closeHour: number; lecturePlan?: { days?: Record<string, string[]> } };
 }
 
 // day: 'YYYY-MM-DD', hm: 'HH:MM' (사용자 시간대 기준)
@@ -13,6 +14,17 @@ export function reminders(d: RemindData, day: string, hm: string): [string, stri
     if (hm === `${String(d.settings.closeHour).padStart(2, '0')}:00`) {
         const left = d.tasks.filter((t) => t.date === day && !t.done && !t.canceled).length;
         if (left) msgs.push([`close:${day}`, `🌙 오늘 못 끝낸 할 일 ${left}개를 정리해 주세요`]);
+    }
+    // 강의: 아침 8시에 밀린 강의, 마감 점검 때 오늘 못 들은 강의
+    const days = Object.entries(d.settings.lecturePlan?.days ?? {});
+    const open = (test: (date: string) => boolean) => days.reduce((n, [date, keys]) => n + (test(date) ? keys.filter((k) => !d.lessons?.[k]).length : 0), 0);
+    if (hm === '08:00' || hm === `${String(d.settings.closeHour).padStart(2, '0')}:00`) {
+        const missed = open((x) => x < day);
+        const todays = open((x) => x === day);
+        if (hm === '08:00' ? missed : missed || todays) {
+            const parts = [missed && `밀린 강의 ${missed}강`, todays && `오늘 강의 ${todays}강`].filter(Boolean);
+            msgs.push([`lecture:${day}:${hm}`, `📚 ${parts.join(', ')}이 남았어요`]);
+        }
     }
     return msgs;
 }

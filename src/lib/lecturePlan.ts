@@ -84,7 +84,7 @@ interface Item {
     today: boolean;
 }
 
-// 강좌마다 남은 강의를 그 강좌의 남은 기간에 고르게 나눈다. 매일 다시 계산하므로 밀리면 뒤 날짜로 흩어지고, 오늘 들은 강의는 오늘 칸에 남는다
+// 강좌마다 남은 강의를 그 강좌의 남은 기간에 고르게 나눈다. 오늘 들은 강의는 오늘 칸에 남는다
 export function lectureDays(p: LecturePlan, done: Record<string, string>, day: string) {
     const [start, end] = planRange(p);
     const first = day > start ? day : start;
@@ -134,6 +134,62 @@ export function lectureDays(p: LecturePlan, done: Record<string, string>, day: s
         });
     }
     return { days: segs.flatMap((s) => spread(s.days, s.pool, p)), left };
+}
+
+// 남은 강의를 day 부터 나눠 날짜를 고정한다
+export const withDays = (p: LecturePlan, done: Record<string, string>, day: string): LecturePlan => ({
+    ...p,
+    days: Object.fromEntries(lectureDays(p, done, day).days.filter((d) => d.lessons.length).map((d) => [d.date, d.lessons.map((x) => x.key)])),
+});
+
+// 고정한 날짜대로: 오늘부터의 강의, 지난 날짜에 못 들은 강의(missed), 날짜를 못 받은 강의 수(left)
+export function planSchedule(p: LecturePlan, done: Record<string, string>, day: string) {
+    const fixed = p.days ?? withDays(p, done, day).days!;
+    const lessons = new Map<string, PlanLesson>();
+    for (const { t, l } of COURSES.filter((c) => p.courses.includes(c.l.id!)))
+        for (const x of lessonsIn(l)) lessons.set(x.key, { key: x.key, title: x.title, min: x.min, course: l.name, teacher: t.name });
+
+    const missed: (PlanLesson & { date: string })[] = [];
+    const days: { date: string; busy: boolean; lessons: PlanLesson[] }[] = [];
+    const todays = new Set<string>(); // 오늘 칸: 오늘 몫 + 오늘 들은 것(밀린 것·앞당긴 것 포함)
+    const dated = new Set<string>();
+    for (const [date, keys] of Object.entries(fixed).sort(([a], [b]) => a.localeCompare(b))) {
+        const list = keys.filter((k) => lessons.has(k) && !dated.has(k));
+        list.forEach((k) => dated.add(k));
+        const open = list.filter((k) => !done[k]);
+        if (date < day) open.forEach((k) => missed.push({ ...lessons.get(k)!, date }));
+        else if (date === day) open.concat(list.filter((k) => done[k] === day)).sort((a, b) => list.indexOf(a) - list.indexOf(b)).forEach((k) => todays.add(k));
+        else if (open.length) days.push({ date, busy: isBusy(p, date), lessons: open.map((k) => lessons.get(k)!) });
+    }
+    for (const k of lessons.keys()) if (done[k] === day) todays.add(k);
+    if (todays.size) days.unshift({ date: day, busy: isBusy(p, day), lessons: [...todays].map((k) => lessons.get(k)!) });
+    const left = [...lessons.keys()].filter((k) => !done[k] && !dated.has(k)).length;
+    return { days, missed, left };
+}
+
+// 메이트에게 보일 진도: 강좌마다 들은 강의 수와 밀린 강의 수
+export interface PlanProgress {
+    courses: Record<string, number>;
+    missed: number;
+}
+export function planProgress(p: LecturePlan, done: Record<string, string>, day: string): PlanProgress {
+    const courses = COURSES.filter((c) => p.courses.includes(c.l.id!)).map(({ l }) => [l.id!, lessonsOf(l).filter((x) => done[x.key]).length] as const);
+    return { courses: Object.fromEntries(courses), missed: planSchedule(p, done, day).missed.length };
+}
+
+const count = (x: unknown, max: number) => (typeof x === 'number' && x > 0 ? Math.min(Math.floor(x), max) : 0);
+
+// 메이트가 올린 진도도 믿을 수 없으니 숫자만 꺼낸다
+export function readProgress(raw: unknown) {
+    const x = raw as PlanProgress | null | undefined;
+    if (!x || typeof x !== 'object' || !x.courses || typeof x.courses !== 'object') return null;
+    const courses = COURSES.filter((c) => Object.hasOwn(x.courses, c.l.id!)).map(({ t, l }) => {
+        const total = lessonsOf(l).length;
+        return { id: l.id!, name: l.name, teacher: t.name, total, done: count(x.courses[l.id!], total) };
+    });
+    if (!courses.length) return null;
+    const sum = (k: 'done' | 'total') => courses.reduce((s, c) => s + c[k], 0);
+    return { courses, done: sum('done'), total: sum('total'), missed: count(x.missed, 9999) };
 }
 
 // 한 구간의 강의를 그 구간 날짜에 나눈다

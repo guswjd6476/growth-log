@@ -132,7 +132,7 @@ export default function SettingsPage() {
 
                 <Card title="알림">
                     <div className="flex items-center justify-between">
-                        <span className="text-[14px]">습관 알림 · 마감 점검 · 뽀모도로</span>
+                        <span className="text-[14px]">습관 알림 · 마감 점검 · 밀린 강의 · 뽀모도로</span>
                         {s.notify ? (
                             <Btn small kind="ghost" onClick={disableNotify}>
                                 끄기

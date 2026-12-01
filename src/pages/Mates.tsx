@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { update, useData } from '../lib/store';
 import { shortDay, today } from '../lib/date';
 import { mateSummary, mateToday, type MateSummary, type MateWords } from '../lib/logic';
-import { cleanPlan, planRange } from '../lib/lecturePlan';
+import { cleanPlan, planRange, readProgress, withDays } from '../lib/lecturePlan';
 import { go } from '../lib/nav';
 import { sb, syncNow, syncUserId } from '../lib/sync';
-import { Btn, Card, Chip, Empty, inputCls, label, PageTitle } from '../components/ui';
+import { Bar, Btn, Card, Chip, Empty, inputCls, label, PageTitle } from '../components/ui';
 import type { Settings } from '../lib/types';
 
 type Row = { user_id: string; code: string; summary: MateSummary };
@@ -66,7 +66,8 @@ export default function MatesPage() {
                     <Toggle label="독서 기록도 보여 주기" on={s.shareBooks} set={(v) => set('shareBooks', v)} />
                     <p className="text-[12px] text-[#8b95a1] mt-2">
                         공부 시간·연속일·할 일 개수·영단어 기록은 늘 보여요.
-                        {s.sharePlan && ' 내 강의 계획(강의·기간·바쁜 요일)도 보여요.'}
+                        {s.sharePlan && !s.planFrom && ' 내 강의 계획(강의·기간·바쁜 요일)도 보여요.'}
+                        {(s.sharePlan || s.planFrom) && ' 강좌마다 들은 강의 수와 밀린 강의 수도 보여요.'}
                         {s.shareTasks && ' 오늘 할 일 제목과 완료 여부도 보여요.'}
                         {s.shareBooks && ' 읽는 중인 책, 최근 완독 6권과 별점·독후감도 보여요.'} 일기·습관 기록은 보이지 않아요.
                     </p>
@@ -152,15 +153,19 @@ export function MatePlans({ people }: { people: { row: Row | null; s: MateSummar
         return plan ? [{ id: row.user_id, name: p.name, plan }] : [];
     });
     const follow = ({ id, name, plan }: (typeof list)[number]) => {
-        if (s.lecturePlan && !confirm(`지금 내 강의 계획이 ${name}님 계획으로 바뀌어요. 진도 체크는 그대로예요. 바꿀까요?`)) return;
+        if (!confirm(`${s.lecturePlan ? `지금 내 강의 계획이 ${name}님 계획으로 바뀌어요. 진도 체크는 그대로예요.` : `${name}님과 같은 계획으로 해요.`} 내 강의 진도는 메이트에게 보여요. 시작할까요?`)) return;
         update((d) => {
-            d.settings.lecturePlan = plan;
+            d.settings.lecturePlan = withDays(plan, d.lessons, today());
             d.settings.planFrom = { id, name };
         });
     };
+    const progress = people.flatMap(({ row, s: p }) => {
+        const r = readProgress(p.progress);
+        return r ? [{ id: row?.user_id ?? 'me', me: !row, name: p.name, day: p.day, ...r }] : [];
+    });
     return (
         <Card title="📖 같이 하는 강의 계획" extra={<button type="button" className="text-sm text-brand font-semibold" onClick={() => go('curriculum')}>계획 보기</button>}>
-            <p className="text-[13px] text-[#8b95a1]">같은 계획으로 공부하고 진도는 각자 체크해요. 계획을 바꾸면 따라 하는 메이트에게도 반영돼요.</p>
+            <p className="text-[13px] text-[#8b95a1]">같은 계획으로 공부하고 진도는 각자 체크해요. 계획을 바꾸면 따라 하는 메이트에게도 반영되고, 서로 진도를 볼 수 있어요.</p>
             {!s.planFrom && s.lecturePlan && <Toggle label="내 계획을 메이트와 같이 하기" on={s.sharePlan} set={(v) => update((d) => void (d.settings.sharePlan = v))} />}
             {!s.lecturePlan && !list.length && <Empty>강의 커리큘럼에서 계획을 먼저 세워 주세요</Empty>}
             <ul>
@@ -184,6 +189,41 @@ export function MatePlans({ people }: { people: { row: Row | null; s: MateSummar
                     </li>
                 ))}
             </ul>
+            {progress.length > 0 && (
+                <>
+                    <h3 className="text-[14px] font-bold mt-5">서로 진도</h3>
+                    <ul className="space-y-3 mt-2">
+                        {progress.map((x) => (
+                            <li key={x.id}>
+                                <details>
+                                    <summary className="cursor-pointer text-[14px]">
+                                        <b>{x.name}</b>
+                                        {x.me && <span className="ml-1.5 text-[11px] rounded-full bg-brand-soft text-brand px-2 py-0.5">나</span>}
+                                        <span className="ml-2 text-[13px] text-[#8b95a1]">
+                                            {x.done}/{x.total}강 · {Math.floor((x.done / x.total) * 100)}%
+                                        </span>
+                                        {x.missed > 0 && <span className="ml-2 text-[13px] font-semibold text-[#e42939]">밀린 강의 {x.missed}강</span>}
+                                        {x.day !== today() && <span className="ml-2 text-[12px] text-[#b0b8c1]">{shortDay(x.day)} 기준</span>}
+                                        <Bar className="mt-1.5" value={x.done / x.total} />
+                                    </summary>
+                                    <ul className="mt-2 space-y-1 pl-4 text-[13px] text-[#6b7684] dark:text-[#9aa1aa]">
+                                        {x.courses.map((c) => (
+                                            <li key={c.id} className="flex justify-between gap-3">
+                                                <span>
+                                                    {c.teacher} · {c.name}
+                                                </span>
+                                                <span className="shrink-0">
+                                                    {c.done}/{c.total}강
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </details>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
         </Card>
     );
 }
