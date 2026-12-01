@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
-import { newerPlan, withDays } from './lecturePlan';
+import { moveStart, newerPlan, withDays } from './lecturePlan';
 import { emptyData, getData, normalize, replaceAll, subscribe, update } from './store';
 import { mateSummary, mergeData } from './logic';
 import { today } from './date';
@@ -79,8 +79,10 @@ function sync(): Promise<void> {
                 again = false;
                 await pullThenPush();
             } while (again);
-            // 날짜를 고정하지 않던 예전 계획. 서버 기록을 받은 뒤라야 낡은 설정이 덮어쓰지 않는다
-            if (getData().settings.lecturePlan && !getData().settings.lecturePlan!.days) update((d) => void (d.settings.lecturePlan = withDays(d.settings.lecturePlan!, d.lessons, today())));
+            // 예전 계획 고치기(11/30 시작 → 12/1, 날짜 고정). 서버 기록을 받은 뒤라야 낡은 설정이 덮어쓰지 않는다
+            const plan = getData().settings.lecturePlan;
+            const fixed = plan && moveStart(plan);
+            if (fixed && (fixed !== plan || !fixed.days)) update((d) => void (d.settings.lecturePlan = fixed.days ? fixed : withDays(fixed, d.lessons, today())));
             await followPlan().catch(() => {}); // 못 받으면 지금 계획 그대로, 다음 동기화 때 다시
             await publishSummary().catch(() => {}); // 메이트 요약은 실패해도 다음 동기화 때 다시
             setStatus({ state: 'idle', at: new Date().toISOString() });

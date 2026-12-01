@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lessonsOf } from '../data/lectures';
-import { cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, newerPlan, periodOf, planProgress, planRange, planSchedule, readProgress, withDays } from './lecturePlan';
+import { cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, moveStart, newerPlan, periodOf, planProgress, planRange, planSchedule, readProgress, withDays } from './lecturePlan';
 import type { LecturePlan } from './types';
 
 // 2026-12-01 은 화요일. 월·수가 바쁜 날, 개념.ZIP 20강 + 시발점 대수 67강
@@ -169,5 +169,21 @@ describe('강의 계획', () => {
     it('날짜 배분은 계획 비교·공유에 안 들어간다', () => {
         expect(cleanPlan(withDays(plan, {}, '2026-12-01'))!.days).toBeUndefined();
         expect(newerPlan(withDays(plan, {}, '2026-12-01'), plan)).toBeNull();
+    });
+
+    it('11/30 시작은 모두 12/1 로, 그날 몫도 12/1 로 옮기고 다른 날짜는 그대로', () => {
+        const old = withDays({ ...plan, start: '2026-11-30', targets: { 71640: ['2026-11-30', '2026-12-20'], 54079: ['2026-12-05', '2026-12-28'] } }, {}, '2026-11-30');
+        const p = moveStart(old);
+        expect(p).toMatchObject({ start: '2026-12-01', end: plan.end, targets: { 71640: ['2026-12-01', '2026-12-20'], 54079: ['2026-12-05', '2026-12-28'] } });
+        expect(planRange(p)[0]).toBe('2026-12-01');
+        expect(Object.keys(p.days!).sort()[0]).toBe('2026-12-01');
+        expect(Object.values(p.days!).flat().sort()).toEqual(Object.values(old.days!).flat().sort());
+        expect(p.days!['2026-12-03']).toEqual(old.days!['2026-12-03']);
+        // 다시 해도 그대로, 하루짜리 기간도 뒤집히지 않음
+        expect(moveStart(p)).toBe(p);
+        expect(moveStart(plan)).toBe(plan);
+        expect(moveStart({ ...plan, start: '2026-11-30', end: '2026-11-30' })).toMatchObject({ start: '2026-12-01', end: '2026-12-01' });
+        // 친구가 아직 옛 버전이라 11/30 을 올려도 계속 바뀌지 않음
+        expect(newerPlan(p, old)).toBeNull();
     });
 });

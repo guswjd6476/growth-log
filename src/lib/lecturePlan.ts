@@ -47,6 +47,23 @@ export function planRange(p: LecturePlan): [string, string] {
     return [all.map((x) => x[0]).sort()[0], all.map((x) => x[1]).sort().at(-1)!];
 }
 
+// 2026-11-30 에 시작하던 계획을 12/1 시작으로. 그날 몫도 12/1 로 옮긴다. 바꿀 게 없으면 같은 객체
+// shortcut: 한 번 쓰는 변환, 모든 기기가 새 버전을 열고 나면 지우기
+export function moveStart(p: LecturePlan): LecturePlan {
+    const OLD = '2026-11-30';
+    const NEW = '2026-12-01';
+    const move = (d: string) => (d === OLD ? NEW : d);
+    const targets = Object.entries(p.targets ?? {});
+    if (p.start !== OLD && !targets.some(([, [a]]) => a === OLD) && !p.days?.[OLD]) return p;
+    const out: LecturePlan = { ...p, start: move(p.start), end: p.start === OLD ? move(p.end) : p.end };
+    if (p.targets) out.targets = Object.fromEntries(targets.map(([id, [a, b]]) => [id, [move(a), a === OLD ? move(b) : b]]));
+    if (p.days?.[OLD]) {
+        const { [OLD]: old, ...rest } = p.days;
+        out.days = { ...rest, [NEW]: [...old, ...(rest[NEW] ?? [])] };
+    }
+    return out;
+}
+
 const isDay = (x: unknown): x is string => typeof x === 'string' && /^20\d\d-\d\d-\d\d$/.test(x) && addDays(x, 0) === x;
 
 // 메이트가 올린 계획은 믿을 수 없으니 검사하고 칸 순서를 맞춘다 (서버를 거치면 순서가 바뀌므로 비교도 이 결과로). 못 쓰면 null
@@ -64,7 +81,7 @@ export function cleanPlan(raw: unknown): LecturePlan | null {
     }
     const busyMin = Number.isInteger(x.busyMin) ? Math.max(0, Math.min(20, x.busyMin)) : 1;
     const busy = [0, 1, 2, 3, 4, 5, 6].filter((i) => Array.isArray(x.busy) && x.busy.includes(i));
-    const p: LecturePlan = { start: x.start, end: x.end, courses, targets, busy, busyMin };
+    const p = moveStart({ start: x.start, end: x.end, courses, targets, busy, busyMin });
     const [from, to] = planRange(p);
     return daysBetween(from, to) < MAX_DAYS ? p : null;
 }
