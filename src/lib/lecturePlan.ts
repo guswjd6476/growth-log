@@ -184,6 +184,12 @@ export function planSchedule(p: LecturePlan, done: Record<string, string>, day: 
     return { days, missed, left };
 }
 
+// 강좌별로 묶는다. 강좌는 강사 목록 순서, 강좌 안에서는 받은 순서
+export function byCourse<T extends PlanLesson>(lessons: T[]) {
+    const groups = COURSES.map(({ t, l }) => ({ id: l.id!, t, l, lessons: lessons.filter((x) => x.key.startsWith(`${l.id}:`)) }));
+    return groups.filter((g) => g.lessons.length);
+}
+
 // 메이트에게 보일 진도: 강좌마다 들은 강의 수와 밀린 강의 수
 export interface PlanProgress {
     courses: Record<string, number>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lessonsOf } from '../data/lectures';
-import { cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, moveStart, newerPlan, periodOf, planProgress, planRange, planSchedule, readProgress, withDays } from './lecturePlan';
+import { byCourse, cleanPlan, COURSES, lectureDays, MY_GOAL, monthsOf, moveStart, newerPlan, periodOf, planProgress, planRange, planSchedule, readProgress, withDays } from './lecturePlan';
 import type { LecturePlan } from './types';
 
 // 2026-12-01 은 화요일. 월·수가 바쁜 날, 개념.ZIP 20강 + 시발점 대수 67강
@@ -185,5 +185,17 @@ describe('강의 계획', () => {
         expect(moveStart({ ...plan, start: '2026-11-30', end: '2026-11-30' })).toMatchObject({ start: '2026-12-01', end: '2026-12-01' });
         // 친구가 아직 옛 버전이라 11/30 을 올려도 계속 바뀌지 않음
         expect(newerPlan(p, old)).toBeNull();
+    });
+
+    it('강좌별로 묶어도 빠지거나 겹치지 않고 강의 순서를 지킨다', () => {
+        const r = planSchedule(withDays({ ...MY_GOAL, busy: [1, 3], busyMin: 1 }, {}, '2026-12-01'), {}, '2026-12-04');
+        const all = [...r.missed, ...r.days.flatMap((d) => d.lessons)];
+        const g = byCourse(all);
+        expect(g.map((x) => x.id).sort()).toEqual([...MY_GOAL.courses].sort());
+        expect(g.flatMap((x) => x.lessons)).toHaveLength(all.length);
+        for (const x of g) {
+            const n = x.lessons.map((y) => Number(y.key.split(':')[1]));
+            expect(n).toEqual([...n].sort((a, b) => a - b));
+        }
     });
 });
